@@ -42,6 +42,9 @@ object OverlayBridge {
     private val _isOverlayRunning = MutableStateFlow(false)
     val isOverlayRunning: StateFlow<Boolean> = _isOverlayRunning.asStateFlow()
 
+    private val _isCapturingScreen = MutableStateFlow(false)
+    val isCapturingScreen: StateFlow<Boolean> = _isCapturingScreen.asStateFlow()
+
     private val _activeTool = MutableStateFlow(FloatingToolMode.NONE)
     val activeTool: StateFlow<FloatingToolMode> = _activeTool.asStateFlow()
 
@@ -75,7 +78,12 @@ object OverlayBridge {
         if (!running) {
             _activeTool.value = FloatingToolMode.NONE
             _isAutoClickerRunning.value = false
+            _isCapturingScreen.value = false
         }
+    }
+
+    fun setCapturingScreen(capturing: Boolean) {
+        _isCapturingScreen.value = capturing
     }
 
     fun setActiveTool(mode: FloatingToolMode) {

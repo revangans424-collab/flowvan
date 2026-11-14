@@ -35,8 +35,8 @@ import com.example.overlay.FloatingCalculatorWindow
 import com.example.overlay.FloatingCommandMenu
 import com.example.overlay.FloatingNotesWindow
 import com.example.overlay.FloatingTranslateWindow
+import com.example.overlay.FullScreenCropOverlay
 import com.example.overlay.OverlayLifecycleOwner
-import com.example.overlay.ScreenCropperOverlay
 import com.example.system.ClickTargetPoint
 import com.example.system.FloatingToolMode
 import com.example.system.OverlayBridge
@@ -171,6 +171,15 @@ class VanFlowOverlayService : Service() {
 
     private fun observeState() {
         serviceScope.launch {
+            OverlayBridge.isCapturingScreen.collect { capturing ->
+                if (capturing) {
+                    bubbleView?.visibility = View.GONE
+                } else if (OverlayBridge.activeTool.value == FloatingToolMode.NONE) {
+                    bubbleView?.visibility = View.VISIBLE
+                }
+            }
+        }
+        serviceScope.launch {
             OverlayBridge.activeTool.collect { mode ->
                 updatePanelForMode(mode)
                 if (mode != FloatingToolMode.AUTO_CLICKER) {
@@ -198,7 +207,7 @@ class VanFlowOverlayService : Service() {
     private fun updatePanelForMode(mode: FloatingToolMode) {
         removePanel()
         if (mode == FloatingToolMode.NONE) {
-            bubbleView?.visibility = View.VISIBLE
+            bubbleView?.visibility = if (OverlayBridge.isCapturingScreen.value) View.GONE else View.VISIBLE
             return
         }
 
@@ -216,9 +225,12 @@ class VanFlowOverlayService : Service() {
             FloatingToolMode.BROWSER
         )
 
-        bubbleView?.visibility = if (isFullScreen) View.GONE else View.VISIBLE
+        bubbleView?.visibility = if (isFullScreen || OverlayBridge.isCapturingScreen.value) View.GONE else View.VISIBLE
 
         val flags = when {
+            isFullScreen -> WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             needsKeyboard -> WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             else -> WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         }
@@ -231,6 +243,10 @@ class VanFlowOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = if (isFullScreen) Gravity.TOP or Gravity.START else Gravity.CENTER
+            if (isFullScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             if (mode == FloatingToolMode.AUTO_CLICKER) {
                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 y = 90
@@ -299,54 +315,28 @@ class VanFlowOverlayService : Service() {
                             }
                         )
 
-                        FloatingToolMode.CROP_TO_AI -> {
+                        FloatingToolMode.CROP_TO_AI,
+                        FloatingToolMode.CROP_TO_TRANSLATE,
+                        FloatingToolMode.CROP_TO_SEARCH -> {
+                            val label = when (mode) {
+                                FloatingToolMode.CROP_TO_TRANSLATE -> "Crop Translate"
+                                FloatingToolMode.CROP_TO_SEARCH -> "Crop & Kirim ke Google"
+                                else -> "Crop to AI"
+                            }
                             captured?.let { bmp ->
-                                ScreenCropperOverlay(
+                                FullScreenCropOverlay(
                                     capturedBitmap = bmp,
-                                    purposeLabel = "Crop area for Gemini AI",
-                                    onCropConfirmed = { cropped ->
+                                    purposeLabel = label,
+                                    onAskVanFlowAi = { cropped ->
                                         OverlayBridge.setCapturedScreenBitmap(null)
                                         OverlayBridge.setPendingCroppedAiBitmap(cropped)
                                         OverlayBridge.setActiveTool(FloatingToolMode.ASK_AI)
                                     },
-                                    onCancel = {
-                                        OverlayBridge.setCapturedScreenBitmap(null)
-                                        OverlayBridge.setActiveTool(FloatingToolMode.NONE)
-                                    }
-                                )
-                            }
-                        }
-
-                        FloatingToolMode.CROP_TO_TRANSLATE -> {
-                            captured?.let { bmp ->
-                                ScreenCropperOverlay(
-                                    capturedBitmap = bmp,
-                                    purposeLabel = "Crop area to Translate",
-                                    onCropConfirmed = { cropped ->
+                                    onTranslateCrop = { cropped ->
                                         OverlayBridge.setCapturedScreenBitmap(cropped)
                                         OverlayBridge.setActiveTool(FloatingToolMode.SCREEN_TRANSLATE)
                                     },
-                                    onCancel = {
-                                        OverlayBridge.setCapturedScreenBitmap(null)
-                                        OverlayBridge.setActiveTool(FloatingToolMode.NONE)
-                                    }
-                                )
-                            }
-                        }
-
-                        FloatingToolMode.CROP_TO_SEARCH -> {
-                            captured?.let { bmp ->
-                                ScreenCropperOverlay(
-                                    capturedBitmap = bmp,
-                                    purposeLabel = "Crop to Google Search",
-                                    onCropConfirmed = { cropped ->
-                                        OverlayBridge.setCapturedScreenBitmap(null)
-                                        // Use Gemini quick OCR/label to build search query for Floating Browser
-                                        OverlayBridge.setPendingBrowserQuery("Visual search")
-                                        OverlayBridge.setPendingCroppedAiBitmap(cropped)
-                                        OverlayBridge.setActiveTool(FloatingToolMode.ASK_AI)
-                                    },
-                                    onCancel = {
+                                    onDismiss = {
                                         OverlayBridge.setCapturedScreenBitmap(null)
                                         OverlayBridge.setActiveTool(FloatingToolMode.NONE)
                                     }

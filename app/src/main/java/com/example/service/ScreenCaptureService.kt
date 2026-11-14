@@ -37,6 +37,15 @@ class ScreenCaptureService : Service() {
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var hasCompleted = false
+
+    private val timeoutRunnable = Runnable {
+        if (!hasCompleted) {
+            hasCompleted = true
+            Log.w(TAG, "Single-frame capture timed out; stopping MediaProjection")
+            stopProjectionAndService()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -66,18 +75,20 @@ class ScreenCaptureService : Service() {
             mediaProjection = mgr.getMediaProjection(resultCode, resultData)
             mediaProjection?.registerCallback(object : MediaProjection.Callback() {
                 override fun onStop() {
-                    cleanup()
+                    cleanupHardware()
                 }
             }, mainHandler)
-            mainHandler.postDelayed({ captureSingleFrame() }, 250L)
+            mainHandler.postDelayed(timeoutRunnable, 3_500L)
+            mainHandler.postDelayed({ captureSingleFrame() }, 280L)
         } else {
-            stopSelf()
+            stopProjectionAndService()
         }
 
         return START_NOT_STICKY
     }
 
     private fun captureSingleFrame() {
+        if (hasCompleted) return
         val wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val metrics = DisplayMetrics()
         @Suppress("DEPRECATION")
@@ -88,7 +99,7 @@ class ScreenCaptureService : Service() {
 
         imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         virtualDisplay = mediaProjection?.createVirtualDisplay(
-            "VanFlowCapture",
+            "VanFlowSingleFrame",
             width,
             height,
             density,
@@ -98,11 +109,14 @@ class ScreenCaptureService : Service() {
             mainHandler
         )
 
-        var handled = false
         imageReader?.setOnImageAvailableListener({ reader ->
-            if (handled) return@setOnImageAvailableListener
+            if (hasCompleted) return@setOnImageAvailableListener
             val image = reader.acquireLatestImage() ?: return@setOnImageAvailableListener
-            handled = true
+            hasCompleted = true
+            mainHandler.removeCallbacks(timeoutRunnable)
+            reader.setOnImageAvailableListener(null, null)
+
+            var resultBitmap: Bitmap? = null
             try {
                 val plane = image.planes[0]
                 val buffer = plane.buffer
@@ -115,10 +129,18 @@ class ScreenCaptureService : Service() {
                     Bitmap.Config.ARGB_8888
                 )
                 fullBitmap.copyPixelsFromBuffer(buffer)
-                val cropped = Bitmap.createBitmap(fullBitmap, 0, 0, width, height)
-                if (fullBitmap != cropped) fullBitmap.recycle()
+                resultBitmap = Bitmap.createBitmap(fullBitmap, 0, 0, width, height)
+                if (fullBitmap != resultBitmap) fullBitmap.recycle()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed capturing single screen frame", e)
+            } finally {
+                image.close()
+                // Immediately release MediaProjection & stop foreground so status bar icon disappears right away
+                stopProjectionAndService()
+            }
 
-                OverlayBridge.setCapturedScreenBitmap(cropped)
+            if (resultBitmap != null) {
+                OverlayBridge.setCapturedScreenBitmap(resultBitmap)
                 val targetMode = when (OverlayBridge.pendingCapturePurpose) {
                     CapturePurpose.CROP_TO_AI -> FloatingToolMode.CROP_TO_AI
                     CapturePurpose.CROP_TO_TRANSLATE -> FloatingToolMode.CROP_TO_TRANSLATE
@@ -126,17 +148,24 @@ class ScreenCaptureService : Service() {
                     CapturePurpose.COLOR_PICKER -> FloatingToolMode.COLOR_PICKER
                 }
                 OverlayBridge.setActiveTool(targetMode)
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed capturing screen frame", e)
-            } finally {
-                image.close()
-                cleanup()
-                stopSelf()
             }
         }, mainHandler)
     }
 
-    private fun cleanup() {
+    private fun stopProjectionAndService() {
+        OverlayBridge.setCapturingScreen(false)
+        cleanupHardware()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            @Suppress("DEPRECATION")
+            stopForeground(true)
+        }
+        stopSelf()
+    }
+
+    private fun cleanupHardware() {
+        runCatching { imageReader?.setOnImageAvailableListener(null, null) }
         runCatching { virtualDisplay?.release() }
         runCatching { imageReader?.close() }
         runCatching { mediaProjection?.stop() }
@@ -146,7 +175,9 @@ class ScreenCaptureService : Service() {
     }
 
     override fun onDestroy() {
-        cleanup()
+        mainHandler.removeCallbacks(timeoutRunnable)
+        OverlayBridge.setCapturingScreen(false)
+        cleanupHardware()
         super.onDestroy()
     }
 
@@ -166,7 +197,7 @@ class ScreenCaptureService : Service() {
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(getString(R.string.capture_notification_title))
             .setContentText(getString(R.string.capture_notification_text))
-            .setOngoing(true)
+            .setOngoing(false)
             .build()
     }
 
