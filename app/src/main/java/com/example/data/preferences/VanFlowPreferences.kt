@@ -14,6 +14,11 @@ import kotlinx.coroutines.flow.map
 
 private val Context.vanFlowDataStore: DataStore<Preferences> by preferencesDataStore(name = "vanflow_prefs")
 
+data class BrowserBookmark(
+    val title: String,
+    val url: String
+)
+
 data class OverlaySettings(
     val bubbleSizeDp: Float = 56f,
     val bubbleOpacity: Float = 0.92f,
@@ -22,7 +27,11 @@ data class OverlaySettings(
     val targetLanguage: String = "Indonesian",
     val pinnedPackages: List<String> = emptyList(),
     val clickIntervalMs: Long = 350L,
-    val darkTheme: Boolean = true
+    val darkTheme: Boolean = true,
+    val bubbleStyle: String = "BUBBLE",
+    val bubbleDoubleTapAction: String = "CROP_TO_AI",
+    val bubbleLongPressAction: String = "HIDE_BUBBLE",
+    val customBookmarks: List<BrowserBookmark> = emptyList()
 )
 
 class VanFlowPreferences(context: Context) {
@@ -37,10 +46,21 @@ class VanFlowPreferences(context: Context) {
         val PINNED_PACKAGES = stringPreferencesKey("pinned_packages_csv")
         val CLICK_INTERVAL_MS = longPreferencesKey("click_interval_ms")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
+        val BUBBLE_STYLE = stringPreferencesKey("bubble_style")
+        val DOUBLE_TAP_ACTION = stringPreferencesKey("bubble_double_tap_action")
+        val LONG_PRESS_ACTION = stringPreferencesKey("bubble_long_press_action")
+        val CUSTOM_BOOKMARKS = stringPreferencesKey("custom_bookmarks_csv")
     }
 
     val settingsFlow: Flow<OverlaySettings> = dataStore.data.map { prefs ->
         val rawPins = prefs[Keys.PINNED_PACKAGES].orEmpty()
+        val rawBookmarks = prefs[Keys.CUSTOM_BOOKMARKS].orEmpty()
+        val parsedBookmarks = rawBookmarks.split(";;").mapNotNull { entry ->
+            val parts = entry.split("|", limit = 2)
+            if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
+                BrowserBookmark(parts[0], parts[1])
+            } else null
+        }
         OverlaySettings(
             bubbleSizeDp = prefs[Keys.BUBBLE_SIZE] ?: 56f,
             bubbleOpacity = prefs[Keys.BUBBLE_OPACITY] ?: 0.92f,
@@ -49,7 +69,11 @@ class VanFlowPreferences(context: Context) {
             targetLanguage = prefs[Keys.TARGET_LANG] ?: "Indonesian",
             pinnedPackages = rawPins.split(",").filter { it.isNotBlank() },
             clickIntervalMs = prefs[Keys.CLICK_INTERVAL_MS] ?: 350L,
-            darkTheme = prefs[Keys.DARK_THEME] ?: true
+            darkTheme = prefs[Keys.DARK_THEME] ?: true,
+            bubbleStyle = prefs[Keys.BUBBLE_STYLE] ?: "BUBBLE",
+            bubbleDoubleTapAction = prefs[Keys.DOUBLE_TAP_ACTION] ?: "CROP_TO_AI",
+            bubbleLongPressAction = prefs[Keys.LONG_PRESS_ACTION] ?: "HIDE_BUBBLE",
+            customBookmarks = parsedBookmarks
         )
     }
 
@@ -95,5 +119,39 @@ class VanFlowPreferences(context: Context) {
 
     suspend fun updateDarkTheme(dark: Boolean) {
         dataStore.edit { it[Keys.DARK_THEME] = dark }
+    }
+
+    suspend fun updateBubbleStyle(style: String) {
+        dataStore.edit { it[Keys.BUBBLE_STYLE] = style }
+    }
+
+    suspend fun updateBubbleDoubleTapAction(action: String) {
+        dataStore.edit { it[Keys.DOUBLE_TAP_ACTION] = action }
+    }
+
+    suspend fun updateBubbleLongPressAction(action: String) {
+        dataStore.edit { it[Keys.LONG_PRESS_ACTION] = action }
+    }
+
+    suspend fun toggleCustomBookmark(title: String, url: String) {
+        dataStore.edit { prefs ->
+            val cleanTitle = title.replace("|", " ").replace(";;", " ").trim().take(20).ifEmpty { "Bookmark" }
+            val cleanUrl = url.replace("|", "").replace(";;", "").trim()
+            if (cleanUrl.isBlank()) return@edit
+            val existing = prefs[Keys.CUSTOM_BOOKMARKS].orEmpty()
+                .split(";;")
+                .mapNotNull { entry ->
+                    val parts = entry.split("|", limit = 2)
+                    if (parts.size == 2 && parts[1].isNotBlank()) parts[0] to parts[1] else null
+                }
+                .toMutableList()
+            val matchIdx = existing.indexOfFirst { it.second.equals(cleanUrl, ignoreCase = true) }
+            if (matchIdx >= 0) {
+                existing.removeAt(matchIdx)
+            } else {
+                existing.add(0, cleanTitle to cleanUrl)
+            }
+            prefs[Keys.CUSTOM_BOOKMARKS] = existing.take(12).joinToString(";;") { "${it.first}|${it.second}" }
+        }
     }
 }

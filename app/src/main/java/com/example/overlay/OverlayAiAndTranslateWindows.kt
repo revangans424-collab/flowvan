@@ -186,7 +186,7 @@ fun FloatingAskAiWindow(
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             FloatingWindowHeader(
-                title = "VanFlow Ask AI",
+                title = "R Space Ask AI",
                 accentColor = CyanElectric,
                 onDrag = onDrag,
                 onClose = onClose

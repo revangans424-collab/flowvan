@@ -6,6 +6,8 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.example.capture.CropShareHelper
 import com.example.capture.ScreenCaptureCoordinator
+import com.example.data.preferences.BrowserBookmark
+import com.example.data.preferences.OverlaySettings
 import com.example.system.CapturePurpose
 import com.example.system.FloatingToolMode
 import com.example.system.OverlayBridge
@@ -26,7 +28,20 @@ class ExampleRobolectricTest {
   fun `read string from context`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
-    assertEquals("VanFlow", appName)
+    assertEquals("R Space", appName)
+  }
+
+  @Test
+  fun `overlay settings expose expected R Space defaults`() {
+    val defaults = OverlaySettings()
+    assertEquals("BUBBLE", defaults.bubbleStyle)
+    assertEquals("CROP_TO_AI", defaults.bubbleDoubleTapAction)
+    assertEquals("HIDE_BUBBLE", defaults.bubbleLongPressAction)
+    assertTrue(defaults.customBookmarks.isEmpty())
+
+    val bookmark = BrowserBookmark("Perplexity", "https://www.perplexity.ai")
+    assertEquals("Perplexity", bookmark.title)
+    assertEquals("https://www.perplexity.ai", bookmark.url)
   }
 
   @Test

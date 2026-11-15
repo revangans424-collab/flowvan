@@ -693,7 +693,7 @@ fun DrawOnScreenOverlay(onClose: () -> Unit) {
                                     canvas.drawPath(p, paint)
                                 }
                             }
-                            val file = DocumentPdfHelper.saveAsJpg(context, bmp, "vanflow_sketch")
+                            val file = DocumentPdfHelper.saveAsJpg(context, bmp, "rspace_sketch")
                             DocumentPdfHelper.shareFile(context, file, "image/jpeg")
                         }
                     }) {
@@ -746,7 +746,7 @@ fun AutoClickerControlBar(
                             if (!PermissionHelper.isAccessibilityServiceEnabled(context)) {
                                 Toast.makeText(
                                     context,
-                                    "Enable VanFlow Accessibility Service for Auto Clicker",
+                                    "Enable R Space Accessibility Service for Auto Clicker",
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 context.startActivity(PermissionHelper.buildAccessibilitySettingsIntent())

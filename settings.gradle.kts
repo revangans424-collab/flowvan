@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "VanFlow"
+rootProject.name = "R Space"
 
 include(":app")

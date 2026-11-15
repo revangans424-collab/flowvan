@@ -286,7 +286,7 @@ fun CockpitScreen(
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Image(
                         painter = painterResource(id = R.drawable.img_vanflow_hero),
-                        contentDescription = "VanFlow command cockpit background",
+                        contentDescription = "R Space command cockpit background",
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(210.dp),
@@ -345,7 +345,7 @@ fun CockpitScreen(
 
                         Column {
                             Text(
-                                text = "VanFlow",
+                                text = "R Space",
                                 style = MaterialTheme.typography.displaySmall,
                                 color = Color.White
                             )

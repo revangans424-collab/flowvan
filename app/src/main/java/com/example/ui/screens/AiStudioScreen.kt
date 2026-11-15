@@ -436,7 +436,7 @@ private fun AskAiTabContent(
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    placeholder = { Text("Ask VanFlow AI anything...") },
+                    placeholder = { Text("Ask R Space AI anything...") },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("ai_prompt_input"),

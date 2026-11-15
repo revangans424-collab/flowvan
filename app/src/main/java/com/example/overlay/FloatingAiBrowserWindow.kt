@@ -5,17 +5,18 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.view.ViewGroup
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,14 +38,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AccessibilityNew
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ContentPasteGo
 import androidx.compose.material.icons.rounded.Crop
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.ImageSearch
+import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.SouthEast
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -53,12 +59,19 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -66,11 +79,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -80,10 +96,12 @@ import com.example.ai.AiChatMessage
 import com.example.ai.VanFlowAiRepository
 import com.example.capture.CropShareHelper
 import com.example.capture.ScreenCaptureCoordinator
+import com.example.data.preferences.BrowserBookmark
 import com.example.system.CapturePurpose
 import com.example.system.DeviceControlHelper
 import com.example.system.OverlayBridge
 import com.example.system.PermissionHelper
+import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.IndigoElectric
@@ -98,14 +116,25 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
-private enum class MiniBrowserEngine(val label: String, val url: String?) {
+private enum class MiniBrowserPreset(val label: String, val url: String?) {
     GOOGLE_AI("Google AI", "https://www.google.com/?udm=50"),
-    LENS_WEB("Lens Web", "https://lens.google.com"),
+    PERPLEXITY("Perplexity", "https://www.perplexity.ai"),
     CHATGPT("ChatGPT", "https://chatgpt.com"),
+    LENS_WEB("Lens Web", "https://lens.google.com"),
+    WIKIPEDIA("Wikipedia", "https://id.wikipedia.org"),
+    KBBI("KBBI", "https://kbbi.kemdikbud.go.id"),
     GEMINI_INSTANT("Gemini Instan", null),
     GOOGLE("Google", "https://www.google.com")
 }
+
+private data class BrowserTab(
+    val id: Int,
+    val title: String,
+    val url: String,
+    val isGeminiInstant: Boolean = false
+)
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -115,27 +144,52 @@ fun FloatingAiBrowserWindow(
     croppedBitmap: Bitmap?,
     cropUri: Uri?,
     cropAttachVersion: Int,
+    customBookmarks: List<BrowserBookmark> = emptyList(),
+    onToggleBookmark: (title: String, url: String) -> Unit = { _, _ -> },
+    onMinimizedChange: (Boolean) -> Unit = {},
     onDrag: (Float, Float) -> Unit,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
     val startUrl = remember(initialQuery) {
         when {
-            initialQuery.isNullOrBlank() -> MiniBrowserEngine.GOOGLE_AI.url!!
+            initialQuery.isNullOrBlank() -> MiniBrowserPreset.GOOGLE_AI.url!!
             initialQuery.startsWith("http") -> initialQuery
             else -> "https://www.google.com/search?q=${Uri.encode(initialQuery)}"
         }
     }
 
-    var selectedEngine by remember { mutableStateOf(MiniBrowserEngine.GOOGLE_AI) }
-    var urlInput by remember(startUrl) { mutableStateOf(startUrl) }
-    var isExpanded by remember { mutableStateOf(false) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val tabs = remember {
+        mutableStateListOf(BrowserTab(id = 1, title = "Google AI", url = startUrl))
+    }
+    var activeTabId by remember { mutableIntStateOf(1) }
+    var nextTabId by remember { mutableIntStateOf(2) }
+    val webViews = remember { mutableStateMapOf<Int, WebView>() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webViews.values.forEach { wv ->
+                runCatching { wv.destroy() }
+            }
+            webViews.clear()
+        }
+    }
+
+    val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
+    var urlInput by remember(activeTabId) { mutableStateOf(activeTab.url) }
+
+    var isMinimized by remember { mutableStateOf(false) }
+    var windowWidthDp by remember { mutableFloatStateOf(342f) }
+    var windowHeightDp by remember { mutableFloatStateOf(500f) }
+    var windowAlpha by remember { mutableFloatStateOf(1.0f) }
+    var showOpacitySlider by remember { mutableStateOf(false) }
+
     var cropBase64 by remember(cropAttachVersion, croppedBitmap) { mutableStateOf<String?>(null) }
-    var isPageReady by remember { mutableStateOf(false) }
-    var injectedCropVersion by remember { mutableStateOf(-1) }
+    val readyTabIds = remember { mutableStateMapOf<Int, Boolean>() }
+    var injectedCropVersion by remember { mutableIntStateOf(-1) }
 
     // Gemini instant tab state (login-free fallback inside mini browser)
     val instantMessages = remember { mutableStateListOf<AiChatMessage>() }
@@ -147,12 +201,55 @@ fun FloatingAiBrowserWindow(
     val currentCropUri by rememberUpdatedState(cropUri)
 
     LaunchedEffect(cropAttachVersion, croppedBitmap) {
-        if (croppedBitmap != null) {
-            cropBase64 = withContext(Dispatchers.Default) {
+        cropBase64 = if (croppedBitmap != null) {
+            withContext(Dispatchers.Default) {
                 CropShareHelper.bitmapToJpegBase64(croppedBitmap)
             }
         } else {
-            cropBase64 = null
+            null
+        }
+    }
+
+    fun updateActiveTab(transform: (BrowserTab) -> BrowserTab) {
+        val idx = tabs.indexOfFirst { it.id == activeTabId }
+        if (idx >= 0) {
+            tabs[idx] = transform(tabs[idx])
+        }
+    }
+
+    fun navigateActiveTab(targetTitle: String?, targetUrl: String?, isInstant: Boolean = false) {
+        if (isInstant) {
+            updateActiveTab { it.copy(title = "Gemini Instan", isGeminiInstant = true) }
+            return
+        }
+        val url = targetUrl ?: return
+        val label = targetTitle ?: runCatching { Uri.parse(url).host?.removePrefix("www.") ?: "Web" }
+            .getOrDefault("Web")
+        urlInput = url
+        readyTabIds[activeTabId] = false
+        injectedCropVersion = -1
+        updateActiveTab { it.copy(title = label, url = url, isGeminiInstant = false) }
+        webViews[activeTabId]?.loadUrl(url)
+    }
+
+    fun openNewTab(title: String = "Google AI", url: String = MiniBrowserPreset.GOOGLE_AI.url!!) {
+        val newId = nextTabId++
+        tabs.add(BrowserTab(id = newId, title = title, url = url))
+        activeTabId = newId
+        urlInput = url
+    }
+
+    fun closeTab(tabId: Int) {
+        if (tabs.size <= 1) return
+        val idx = tabs.indexOfFirst { it.id == tabId }
+        if (idx < 0) return
+        tabs.removeAt(idx)
+        webViews.remove(tabId)?.let { runCatching { it.destroy() } }
+        readyTabIds.remove(tabId)
+        if (activeTabId == tabId) {
+            val next = tabs[idx.coerceAtMost(tabs.lastIndex)]
+            activeTabId = next.id
+            urlInput = next.url
         }
     }
 
@@ -168,11 +265,10 @@ fun FloatingAiBrowserWindow(
                         byteNums[i] = byteChars.charCodeAt(i);
                     }
                     var blob = new Blob([new Uint8Array(byteNums)], { type: 'image/jpeg' });
-                    var file = new File([blob], 'vanflow_crop.jpg', { type: 'image/jpeg' });
+                    var file = new File([blob], 'rspace_crop.jpg', { type: 'image/jpeg' });
                     var dt = new DataTransfer();
                     dt.items.add(file);
 
-                    // Attach to ONLY the first image file input so it never duplicates 2-3x
                     var fileInput = document.querySelector('input[type="file"][accept*="image"]') ||
                         document.querySelector('input[type="file"]');
                     if (fileInput) {
@@ -181,7 +277,6 @@ fun FloatingAiBrowserWindow(
                         return 'OK_INPUT';
                     }
 
-                    // Fallback: single paste event only when no file input is mounted
                     var target = document.querySelector('#prompt-textarea, textarea, [contenteditable="true"], input[type="search"], input[type="text"]');
                     if (target) {
                         target.focus();
@@ -202,13 +297,15 @@ fun FloatingAiBrowserWindow(
         view.evaluateJavascript(js, null)
     }
 
-    LaunchedEffect(isPageReady, cropAttachVersion, cropBase64, webViewRef, selectedEngine) {
+    val isCurrentTabReady = readyTabIds[activeTabId] == true
+    val activeWebView = webViews[activeTabId]
+
+    LaunchedEffect(isCurrentTabReady, cropAttachVersion, cropBase64, activeWebView, activeTab.isGeminiInstant) {
         val b64 = cropBase64
-        val wv = webViewRef
-        if (isPageReady && b64 != null && wv != null && selectedEngine.url != null && injectedCropVersion != cropAttachVersion) {
+        if (isCurrentTabReady && b64 != null && activeWebView != null && !activeTab.isGeminiInstant && injectedCropVersion != cropAttachVersion) {
             injectedCropVersion = cropAttachVersion
             kotlinx.coroutines.delay(250L)
-            injectCroppedPhotoIntoWebView(wv, b64)
+            injectCroppedPhotoIntoWebView(activeWebView, b64)
         }
     }
 
@@ -238,8 +335,8 @@ fun FloatingAiBrowserWindow(
         }
     }
 
-    LaunchedEffect(selectedEngine) {
-        if (selectedEngine == MiniBrowserEngine.GEMINI_INSTANT &&
+    LaunchedEffect(activeTab.isGeminiInstant) {
+        if (activeTab.isGeminiInstant &&
             croppedBitmap != null &&
             instantMessages.isEmpty() &&
             !instantLoading
@@ -248,392 +345,695 @@ fun FloatingAiBrowserWindow(
         }
     }
 
+    val isCurrentBookmarked = !activeTab.isGeminiInstant &&
+        customBookmarks.any { it.url.equals(activeTab.url, ignoreCase = true) }
+
     Surface(
         modifier = Modifier
-            .width(if (isExpanded) 360.dp else 342.dp)
-            .height(if (isExpanded) 570.dp else 490.dp)
-            .border(1.dp, ObsidianOutline, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
+            .then(
+                if (isMinimized) {
+                    Modifier
+                        .width(214.dp)
+                        .height(44.dp)
+                } else {
+                    Modifier
+                        .width(windowWidthDp.dp)
+                        .height(windowHeightDp.dp)
+                }
+            )
+            .alpha(if (isMinimized) 0.96f else windowAlpha)
+            .border(1.dp, ObsidianOutline, RoundedCornerShape(if (isMinimized) 22.dp else 20.dp)),
+        shape = RoundedCornerShape(if (isMinimized) 22.dp else 20.dp),
         color = ObsidianSurface.copy(alpha = 0.98f)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            FloatingWindowHeader(
-                title = "Mini Browser AI",
-                accentColor = CyanElectric,
-                onDrag = onDrag,
-                onClose = onClose
-            )
-
-            // Engine Preset Strip
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MiniBrowserEngine.entries.forEach { engine ->
-                    val selected = selectedEngine == engine
-                    Text(
-                        text = engine.label,
-                        fontSize = 11.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (selected) ObsidianBackground else SlateTextPrimary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) CyanElectric else ObsidianCardElevated)
-                            .clickable {
-                                selectedEngine = engine
-                                engine.url?.let { targetUrl ->
-                                    urlInput = targetUrl
-                                    isPageReady = false
-                                    injectedCropVersion = -1
-                                    webViewRef?.loadUrl(targetUrl)
-                                }
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
-                }
-            }
-
-            // Attached Cropped Screenshot Strip (Auto-Attached after Crop)
-            if (croppedBitmap != null || cropUri != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(ObsidianCardElevated)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (croppedBitmap != null) {
-                        Image(
-                            bitmap = croppedBitmap.asImageBitmap(),
-                            contentDescription = "Cropped preview",
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(8.dp)),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Foto crop siap dikirim",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = EmeraldMint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Tap '+' / Kamera di web, otomatis terisi",
-                            fontSize = 10.sp,
-                            color = SlateTextSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    if (selectedEngine != MiniBrowserEngine.GEMINI_INSTANT) {
-                        Text(
-                            text = "Tempel",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = ObsidianBackground,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(CyanElectric)
-                                .clickable {
-                                    injectCroppedPhotoIntoWebView(webViewRef, cropBase64)
-                                }
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                        )
-                    }
-                    if (cropUri != null) {
-                        IconButton(
-                            onClick = {
-                                CropShareHelper.sendCropToGoogleAi(context, cropUri, preferDirectGoogle = true)
-                            },
-                            modifier = Modifier.size(28.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.ImageSearch,
-                                contentDescription = "Kirim ke Google App / Lens",
-                                tint = IndigoElectric,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = { OverlayBridge.clearCropAttachment() },
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        Icon(
-                            Icons.Rounded.Close,
-                            contentDescription = "Hapus lampiran crop",
-                            tint = SlateTextSecondary,
-                            modifier = Modifier.size(15.dp)
-                        )
-                    }
-                }
-            }
-
-            if (selectedEngine == MiniBrowserEngine.GEMINI_INSTANT) {
-                // Login-free Instant AI Mode inside Mini Browser
-                Column(modifier = Modifier.weight(1f)) {
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (instantMessages.isEmpty() && !instantLoading) {
-                            item {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(ObsidianCardElevated)
-                                        .padding(12.dp)
-                                ) {
-                                    Text(
-                                        text = "Gemini Instan (Tanpa Login)",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = CyanElectric
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(
-                                        text = "Tap Crop Layar di bawah atau ketik pertanyaan langsung.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = SlateTextSecondary
-                                    )
-                                }
-                            }
-                        }
-                        items(instantMessages, key = { it.id }) { msg ->
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = if (msg.isUser) Alignment.CenterEnd else Alignment.CenterStart
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (msg.isUser) IndigoElectric.copy(alpha = 0.25f)
-                                            else ObsidianCardElevated
-                                        )
-                                        .padding(10.dp)
-                                ) {
-                                    Text(msg.text, style = MaterialTheme.typography.bodySmall, color = SlateTextPrimary)
-                                    if (!msg.isUser) {
-                                        Spacer(Modifier.height(4.dp))
-                                        Row(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .clickable { DeviceControlHelper.copyToClipboard(context, "AI", msg.text) }
-                                                .padding(2.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Icon(Icons.Rounded.ContentCopy, null, tint = CyanElectric, modifier = Modifier.size(13.dp))
-                                            Spacer(Modifier.width(4.dp))
-                                            Text("Salin", style = MaterialTheme.typography.labelSmall, color = CyanElectric)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (instantStreaming.isNotEmpty()) {
-                            item {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(ObsidianCardElevated)
-                                        .padding(10.dp)
-                                ) {
-                                    Text(instantStreaming, style = MaterialTheme.typography.bodySmall, color = SlateTextPrimary)
-                                }
-                            }
-                        }
-                        if (instantLoading && instantStreaming.isEmpty()) {
-                            item {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = CyanElectric)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Menganalisis gambar...", style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary)
-                                }
-                            }
-                        }
-                        if (instantError != null) {
-                            item {
-                                Text(instantError ?: "", style = MaterialTheme.typography.bodySmall, color = RoseCoral)
-                            }
-                        }
-                    }
-
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (isMinimized) {
                     Row(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp),
+                            .fillMaxSize()
+                            .background(ObsidianCardElevated)
+                            .pointerInput(Unit) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    onDrag(dragAmount.x, dragAmount.y)
+                                }
+                            }
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        IconButton(
-                            onClick = {
-                                ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_AI)
-                            },
+                        Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(10.dp)
                                 .clip(CircleShape)
-                                .background(ObsidianCardElevated)
-                        ) {
-                            Icon(Icons.Rounded.Crop, "Crop Layar", tint = CyanElectric, modifier = Modifier.size(18.dp))
-                        }
-                        OutlinedTextField(
-                            value = instantInput,
-                            onValueChange = { instantInput = it },
-                            placeholder = { Text("Tanya tentang gambar...", style = MaterialTheme.typography.bodySmall) },
-                            singleLine = true,
+                                .background(CyanElectric)
+                        )
+                        Text(
+                            text = "R Space Web",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = SlateTextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(
                             onClick = {
-                                val text = instantInput.trim()
-                                if (text.isNotEmpty() || croppedBitmap != null) {
-                                    instantInput = ""
-                                    runGeminiInstant(text)
-                                }
+                                isMinimized = false
+                                onMinimizedChange(false)
                             },
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(CyanElectric)
+                            modifier = Modifier.size(28.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, "Kirim", tint = ObsidianBackground, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Rounded.OpenInFull, "Buka Web", tint = CyanElectric, modifier = Modifier.size(16.dp))
+                        }
+                        IconButton(
+                            onClick = onClose,
+                            modifier = Modifier.size(26.dp)
+                        ) {
+                            Icon(Icons.Rounded.Close, "Tutup Web", tint = RoseCoral, modifier = Modifier.size(15.dp))
                         }
                     }
-                }
-            } else {
-                // Toolbar URL + Back + Crop + Expand + Go
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(30.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = SlateTextPrimary, modifier = Modifier.size(16.dp))
-                    }
-                    IconButton(
-                        onClick = { ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_AI) },
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Icon(Icons.Rounded.Crop, "Crop Screen", tint = IndigoElectric, modifier = Modifier.size(16.dp))
-                    }
-                    OutlinedTextField(
-                        value = urlInput,
-                        onValueChange = { urlInput = it },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f)
-                    )
-                    IconButton(
-                        onClick = {
-                            val dest = urlInput.trim().let {
-                                when {
-                                    it.startsWith("http://") || it.startsWith("https://") -> it
-                                    it.contains(".") && !it.contains(" ") -> "https://$it"
-                                    else -> "https://www.google.com/search?q=${Uri.encode(it)}"
+                } else {
+                    // Header with Drag, Opacity, Minimize & Close
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(ObsidianCardElevated)
+                            .pointerInput(Unit) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    onDrag(dragAmount.x, dragAmount.y)
                                 }
                             }
-                            urlInput = dest
-                            isPageReady = false
-                            webViewRef?.loadUrl(dest)
-                        },
-                        modifier = Modifier.size(30.dp)
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Icon(Icons.Rounded.Refresh, "Go", tint = CyanElectric, modifier = Modifier.size(17.dp))
-                    }
-                    IconButton(
-                        onClick = { isExpanded = !isExpanded },
-                        modifier = Modifier.size(30.dp)
-                    ) {
-                        Icon(Icons.Rounded.OpenInFull, "Resize", tint = SlateTextSecondary, modifier = Modifier.size(15.dp))
-                    }
-                }
-
-                AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Rounded.DragHandle,
+                                contentDescription = "Geser jendela",
+                                tint = CyanElectric,
+                                modifier = Modifier.size(18.dp)
                             )
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.allowFileAccess = true
-                            settings.allowContentAccess = true
-                            settings.javaScriptCanOpenWindowsAutomatically = true
-                            settings.userAgentString = settings.userAgentString
-                                .replace("; wv)", ")")
-                                .replace("; wv", "")
-                            CookieManager.getInstance().setAcceptCookie(true)
-                            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-
-                            webViewClient = object : WebViewClient() {
-                                override fun shouldOverrideUrlLoading(
-                                    view: WebView?,
-                                    request: WebResourceRequest?
-                                ): Boolean {
-                                    val u = request?.url ?: return false
-                                    val scheme = u.scheme?.lowercase() ?: return false
-                                    if (scheme == "http" || scheme == "https") return false
-                                    return try {
-                                        val intent = if (scheme == "intent") {
-                                            Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME)
-                                        } else {
-                                            Intent(Intent.ACTION_VIEW, u)
-                                        }
-                                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                        ctx.startActivity(intent)
-                                        true
-                                    } catch (_: Exception) {
-                                        true
-                                    }
-                                }
-
-                                override fun onPageFinished(view: WebView?, url: String?) {
-                                    if (!url.isNullOrBlank()) urlInput = url
-                                    isPageReady = true
-                                }
-                            }
-
-                            webChromeClient = object : WebChromeClient() {
-                                override fun onShowFileChooser(
-                                    webView: WebView?,
-                                    filePathCallback: ValueCallback<Array<Uri>>?,
-                                    fileChooserParams: FileChooserParams?
-                                ): Boolean {
-                                    val cachedUri = currentCropUri
-                                    if (cachedUri != null && filePathCallback != null) {
-                                        filePathCallback.onReceiveValue(arrayOf(cachedUri))
-                                        return true
-                                    }
-                                    return false
-                                }
-                            }
-
-                            loadUrl(startUrl)
-                            webViewRef = this
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "Mini Browser AI",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = SlateTextPrimary
+                            )
                         }
-                    },
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = { showOpacitySlider = !showOpacitySlider },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Opacity,
+                                    contentDescription = "Transparansi jendela",
+                                    tint = if (showOpacitySlider) CyanElectric else SlateTextSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    isMinimized = true
+                                    onMinimizedChange(true)
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Remove,
+                                    contentDescription = "Minimize ke pill",
+                                    tint = SlateTextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = onClose,
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Tutup Mini Browser",
+                                    tint = SlateTextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (showOpacitySlider) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ObsidianCardElevated.copy(alpha = 0.7f))
+                                .padding(horizontal = 12.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Opacity ${(windowAlpha * 100).roundToInt()}%",
+                                fontSize = 10.sp,
+                                color = CyanElectric,
+                                modifier = Modifier.width(66.dp)
+                            )
+                            Slider(
+                                value = windowAlpha,
+                                onValueChange = { windowAlpha = it.coerceIn(0.40f, 1.0f) },
+                                valueRange = 0.40f..1.0f,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = CyanElectric,
+                                    activeTrackColor = CyanElectric
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(28.dp)
+                            )
+                        }
+                    }
+
+                    // Multi-Tab Strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        tabs.forEach { tab ->
+                            val isActive = tab.id == activeTabId
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isActive) CyanElectric.copy(alpha = 0.22f) else ObsidianCardElevated)
+                                    .border(
+                                        width = if (isActive) 1.dp else 0.dp,
+                                        color = if (isActive) CyanElectric else Color.Transparent,
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .clickable {
+                                        activeTabId = tab.id
+                                        urlInput = tab.url
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = tab.title,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isActive) CyanElectric else SlateTextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (tabs.size > 1) {
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = "Tutup tab ${tab.title}",
+                                        tint = SlateTextSecondary,
+                                        modifier = Modifier
+                                            .size(13.dp)
+                                            .clickable { closeTab(tab.id) }
+                                    )
+                                }
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(ObsidianCardElevated)
+                                .clickable { openNewTab() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Add, "Tab baru", tint = CyanElectric, modifier = Modifier.size(15.dp))
+                        }
+                    }
+
+                    // Preset + Custom Bookmarks Strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        MiniBrowserPreset.entries.forEach { preset ->
+                            val selected = if (preset == MiniBrowserPreset.GEMINI_INSTANT) {
+                                activeTab.isGeminiInstant
+                            } else {
+                                !activeTab.isGeminiInstant && activeTab.url == preset.url
+                            }
+                            Text(
+                                text = preset.label,
+                                fontSize = 10.5.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) ObsidianBackground else SlateTextPrimary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) CyanElectric else ObsidianCardElevated)
+                                    .clickable {
+                                        navigateActiveTab(
+                                            targetTitle = preset.label,
+                                            targetUrl = preset.url,
+                                            isInstant = preset == MiniBrowserPreset.GEMINI_INSTANT
+                                        )
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                        customBookmarks.forEach { bm ->
+                            val selected = !activeTab.isGeminiInstant &&
+                                activeTab.url.equals(bm.url, ignoreCase = true)
+                            Text(
+                                text = "★ ${bm.title}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (selected) ObsidianBackground else AmberGold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) AmberGold else ObsidianCardElevated)
+                                    .border(1.dp, AmberGold.copy(alpha = 0.4f), RoundedCornerShape(50))
+                                    .clickable {
+                                        navigateActiveTab(targetTitle = bm.title, targetUrl = bm.url)
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    // Attached Cropped Screenshot Strip
+                    if (croppedBitmap != null || cropUri != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(ObsidianCardElevated)
+                                .padding(horizontal = 8.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (croppedBitmap != null) {
+                                Image(
+                                    bitmap = croppedBitmap.asImageBitmap(),
+                                    contentDescription = "Cropped preview",
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Foto crop siap dikirim",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = EmeraldMint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Tap '+' / Kamera di web, otomatis terisi",
+                                    fontSize = 10.sp,
+                                    color = SlateTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (!activeTab.isGeminiInstant) {
+                                Text(
+                                    text = "Tempel",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ObsidianBackground,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(CyanElectric)
+                                        .clickable {
+                                            injectCroppedPhotoIntoWebView(activeWebView, cropBase64)
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                            if (cropUri != null) {
+                                IconButton(
+                                    onClick = {
+                                        CropShareHelper.sendCropToGoogleAi(context, cropUri, preferDirectGoogle = true)
+                                    },
+                                    modifier = Modifier.size(26.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.ImageSearch,
+                                        contentDescription = "Kirim ke Google App / Lens",
+                                        tint = IndigoElectric,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = { OverlayBridge.clearCropAttachment() },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    contentDescription = "Hapus lampiran crop",
+                                    tint = SlateTextSecondary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (!activeTab.isGeminiInstant) {
+                        // URL Toolbar
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            IconButton(onClick = { activeWebView?.goBack() }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = SlateTextPrimary, modifier = Modifier.size(16.dp))
+                            }
+                            IconButton(
+                                onClick = { ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_AI) },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(Icons.Rounded.Crop, "Crop Screen", tint = IndigoElectric, modifier = Modifier.size(16.dp))
+                            }
+                            OutlinedTextField(
+                                value = urlInput,
+                                onValueChange = { urlInput = it },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = {
+                                    onToggleBookmark(activeTab.title, activeTab.url)
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isCurrentBookmarked) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    contentDescription = "Simpan bookmark",
+                                    tint = if (isCurrentBookmarked) AmberGold else SlateTextSecondary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val dest = urlInput.trim().let {
+                                        when {
+                                            it.startsWith("http://") || it.startsWith("https://") -> it
+                                            it.contains(".") && !it.contains(" ") -> "https://$it"
+                                            else -> "https://www.google.com/search?q=${Uri.encode(it)}"
+                                        }
+                                    }
+                                    navigateActiveTab(targetTitle = null, targetUrl = dest)
+                                },
+                                modifier = Modifier.size(28.dp)
+                            ) {
+                                Icon(Icons.Rounded.Refresh, "Go", tint = CyanElectric, modifier = Modifier.size(17.dp))
+                            }
+                        }
+                    } else {
+                        // Gemini Instant Mode UI
+                        Column(modifier = Modifier.weight(1f)) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (instantMessages.isEmpty() && !instantLoading) {
+                                    item {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(ObsidianCardElevated)
+                                                .padding(12.dp)
+                                        ) {
+                                            Text(
+                                                text = "Gemini Instan (Tanpa Login)",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = CyanElectric
+                                            )
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                text = "Tap Crop Layar di bawah atau ketik pertanyaan langsung.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = SlateTextSecondary
+                                            )
+                                        }
+                                    }
+                                }
+                                items(instantMessages, key = { it.id }) { msg ->
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = if (msg.isUser) Alignment.CenterEnd else Alignment.CenterStart
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(
+                                                    if (msg.isUser) IndigoElectric.copy(alpha = 0.25f)
+                                                    else ObsidianCardElevated
+                                                )
+                                                .padding(10.dp)
+                                        ) {
+                                            Text(msg.text, style = MaterialTheme.typography.bodySmall, color = SlateTextPrimary)
+                                            if (!msg.isUser) {
+                                                Spacer(Modifier.height(4.dp))
+                                                Row(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .clickable { DeviceControlHelper.copyToClipboard(context, "AI", msg.text) }
+                                                        .padding(2.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(Icons.Rounded.ContentCopy, null, tint = CyanElectric, modifier = Modifier.size(13.dp))
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text("Salin", style = MaterialTheme.typography.labelSmall, color = CyanElectric)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (instantStreaming.isNotEmpty()) {
+                                    item {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(ObsidianCardElevated)
+                                                .padding(10.dp)
+                                        ) {
+                                            Text(instantStreaming, style = MaterialTheme.typography.bodySmall, color = SlateTextPrimary)
+                                        }
+                                    }
+                                }
+                                if (instantLoading && instantStreaming.isEmpty()) {
+                                    item {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = CyanElectric)
+                                            Spacer(Modifier.width(8.dp))
+                                            Text("Menganalisis gambar...", style = MaterialTheme.typography.labelSmall, color = SlateTextSecondary)
+                                        }
+                                    }
+                                }
+                                if (instantError != null) {
+                                    item {
+                                        Text(instantError ?: "", style = MaterialTheme.typography.bodySmall, color = RoseCoral)
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_AI)
+                                    },
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(ObsidianCardElevated)
+                                ) {
+                                    Icon(Icons.Rounded.Crop, "Crop Layar", tint = CyanElectric, modifier = Modifier.size(18.dp))
+                                }
+                                OutlinedTextField(
+                                    value = instantInput,
+                                    onValueChange = { instantInput = it },
+                                    placeholder = { Text("Tanya tentang gambar...", style = MaterialTheme.typography.bodySmall) },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = {
+                                        val text = instantInput.trim()
+                                        if (text.isNotEmpty() || croppedBitmap != null) {
+                                            instantInput = ""
+                                            runGeminiInstant(text)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(CyanElectric)
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.Send, "Kirim", tint = ObsidianBackground, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Always keep open WebView tabs mounted (0.dp when minimized or Gemini Instant) so sessions NEVER reset!
+                val showWebArea = !isMinimized && !activeTab.isGeminiInstant
+                Box(
+                    modifier = if (showWebArea) {
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                    } else {
+                        Modifier
+                            .height(0.dp)
+                            .fillMaxWidth()
+                    }
+                ) {
+                    tabs.filter { !it.isGeminiInstant }.forEach { tab ->
+                        key(tab.id) {
+                            val isTabVisible = showWebArea && tab.id == activeTabId
+                            AndroidView(
+                                factory = { ctx ->
+                                    WebView(ctx).apply {
+                                        layoutParams = ViewGroup.LayoutParams(
+                                            ViewGroup.LayoutParams.MATCH_PARENT,
+                                            ViewGroup.LayoutParams.MATCH_PARENT
+                                        )
+                                        settings.javaScriptEnabled = true
+                                        settings.domStorageEnabled = true
+                                        settings.allowFileAccess = true
+                                        settings.allowContentAccess = true
+                                        settings.javaScriptCanOpenWindowsAutomatically = true
+                                        settings.userAgentString = settings.userAgentString
+                                            .replace("; wv)", ")")
+                                            .replace("; wv", "")
+                                        CookieManager.getInstance().setAcceptCookie(true)
+                                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                                        webViewClient = object : WebViewClient() {
+                                            override fun shouldOverrideUrlLoading(
+                                                view: WebView?,
+                                                request: WebResourceRequest?
+                                            ): Boolean {
+                                                val u = request?.url ?: return false
+                                                val scheme = u.scheme?.lowercase() ?: return false
+                                                if (scheme == "http" || scheme == "https") return false
+                                                return try {
+                                                    val intent = if (scheme == "intent") {
+                                                        Intent.parseUri(u.toString(), Intent.URI_INTENT_SCHEME)
+                                                    } else {
+                                                        Intent(Intent.ACTION_VIEW, u)
+                                                    }
+                                                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    ctx.startActivity(intent)
+                                                    true
+                                                } catch (_: Exception) {
+                                                    true
+                                                }
+                                            }
+
+                                            override fun onPageFinished(view: WebView?, url: String?) {
+                                                if (!url.isNullOrBlank()) {
+                                                    val idx = tabs.indexOfFirst { it.id == tab.id }
+                                                    if (idx >= 0) {
+                                                        val pageTitle = view?.title?.take(16)?.ifBlank { null }
+                                                            ?: tabs[idx].title
+                                                        tabs[idx] = tabs[idx].copy(url = url, title = pageTitle)
+                                                    }
+                                                    if (activeTabId == tab.id) {
+                                                        urlInput = url
+                                                    }
+                                                }
+                                                readyTabIds[tab.id] = true
+                                            }
+                                        }
+
+                                        webChromeClient = object : WebChromeClient() {
+                                            override fun onShowFileChooser(
+                                                webView: WebView?,
+                                                filePathCallback: ValueCallback<Array<Uri>>?,
+                                                fileChooserParams: FileChooserParams?
+                                            ): Boolean {
+                                                val cachedUri = currentCropUri
+                                                if (cachedUri != null && filePathCallback != null) {
+                                                    filePathCallback.onReceiveValue(arrayOf(cachedUri))
+                                                    return true
+                                                }
+                                                return false
+                                            }
+                                        }
+
+                                        loadUrl(tab.url)
+                                        webViews[tab.id] = this
+                                    }
+                                },
+                                update = { wv ->
+                                    wv.alpha = windowAlpha
+                                },
+                                modifier = if (isTabVisible) {
+                                    Modifier.fillMaxSize()
+                                } else {
+                                    Modifier.size(0.dp)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Bottom-right corner resize grip (only when expanded)
+            if (!isMinimized) {
+                Box(
                     modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-                )
+                        .align(Alignment.BottomEnd)
+                        .padding(3.dp)
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(ObsidianCardElevated.copy(alpha = 0.85f))
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, drag ->
+                                change.consume()
+                                val dxDp = drag.x / density.density
+                                val dyDp = drag.y / density.density
+                                windowWidthDp = (windowWidthDp + dxDp).coerceIn(270f, 400f)
+                                windowHeightDp = (windowHeightDp + dyDp).coerceIn(280f, 660f)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SouthEast,
+                        contentDescription = "Ubah ukuran jendela",
+                        tint = CyanElectric,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
             }
         }
     }
@@ -688,7 +1088,7 @@ fun FloatingCapturePermissionCard(
                         )
                         Text(
                             text = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                "Aktifkan Aksesibilitas VanFlow 1x agar Crop & AI berjalan otomatis tanpa dialog 'Mulai merekam' lagi."
+                                "Aktifkan Aksesibilitas R Space 1x agar Crop & AI berjalan otomatis tanpa dialog 'Mulai merekam' lagi."
                             } else {
                                 "Izinkan sekali untuk mengambil tangkapan layar."
                             },

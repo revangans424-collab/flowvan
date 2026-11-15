@@ -18,10 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -40,7 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -48,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ai.configureAppCheck
 import com.example.service.VanFlowOverlayService
+import com.example.ui.screens.AboutDeveloperScreen
 import com.example.ui.screens.AiStudioScreen
 import com.example.ui.screens.CockpitScreen
 import com.example.ui.screens.CustomizeScreen
@@ -124,7 +129,13 @@ private fun VanFlowAppRoot(
     val summarizingScanId by viewModel.summarizingScanId.collectAsStateWithLifecycle()
 
     var currentTab by remember(initialRoute) {
-        mutableIntStateOf(if (initialRoute == "scanner") 2 else 0)
+        mutableIntStateOf(
+            when (initialRoute) {
+                "scanner" -> 2
+                "developer" -> 4
+                else -> 0
+            }
+        )
     }
     var aiSubTab by remember { mutableIntStateOf(0) }
     var toolsSubTab by remember { mutableIntStateOf(0) }
@@ -137,7 +148,8 @@ private fun VanFlowAppRoot(
         NavDestination(R.string.nav_cockpit, Icons.Rounded.Dashboard, Icons.Outlined.Dashboard, "nav_cockpit"),
         NavDestination(R.string.nav_ai, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_ai"),
         NavDestination(R.string.nav_tools, Icons.Rounded.Build, Icons.Outlined.Build, "nav_tools"),
-        NavDestination(R.string.nav_customize, Icons.Rounded.Tune, Icons.Outlined.Tune, "nav_customize")
+        NavDestination(R.string.nav_customize, Icons.Rounded.Tune, Icons.Outlined.Tune, "nav_customize"),
+        NavDestination(R.string.nav_developer, Icons.Rounded.Person, Icons.Outlined.Person, "nav_developer")
     )
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -159,7 +171,15 @@ private fun VanFlowAppRoot(
                                         contentDescription = stringResource(dest.labelRes)
                                     )
                                 },
-                                label = { Text(stringResource(dest.labelRes)) }
+                                label = {
+                                    Text(
+                                        text = stringResource(dest.labelRes),
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             )
                         }
                     }
@@ -254,9 +274,15 @@ private fun VanFlowAppRoot(
                             onBubbleOpacityChange = viewModel::setBubbleOpacity,
                             onSnapToEdgeChange = viewModel::setSnapToEdge,
                             onAccentHexChange = viewModel::setAccentHex,
+                            onBubbleStyleChange = viewModel::setBubbleStyle,
+                            onDoubleTapActionChange = viewModel::setBubbleDoubleTapAction,
+                            onLongPressActionChange = viewModel::setBubbleLongPressAction,
                             onTogglePinnedApp = viewModel::togglePinnedPackage,
-                            onDarkThemeChange = viewModel::setDarkTheme
+                            onDarkThemeChange = viewModel::setDarkTheme,
+                            onOpenDeveloper = { currentTab = 4 }
                         )
+
+                        4 -> AboutDeveloperScreen()
                     }
                 }
             }

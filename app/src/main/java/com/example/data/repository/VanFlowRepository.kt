@@ -43,4 +43,8 @@ class VanFlowRepository(context: Context) {
     suspend fun togglePinnedPackage(pkg: String) = prefs.togglePinnedPackage(pkg)
     suspend fun setClickInterval(ms: Long) = prefs.updateClickInterval(ms)
     suspend fun setDarkTheme(dark: Boolean) = prefs.updateDarkTheme(dark)
+    suspend fun setBubbleStyle(style: String) = prefs.updateBubbleStyle(style)
+    suspend fun setBubbleDoubleTapAction(action: String) = prefs.updateBubbleDoubleTapAction(action)
+    suspend fun setBubbleLongPressAction(action: String) = prefs.updateBubbleLongPressAction(action)
+    suspend fun toggleCustomBookmark(title: String, url: String) = prefs.toggleCustomBookmark(title, url)
 }

@@ -15,15 +15,19 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.NotificationCompat
 import com.example.MainActivity
 import com.example.R
 import com.example.ai.VanFlowAiRepository
+import com.example.capture.ScreenCaptureCoordinator
 import com.example.data.preferences.OverlaySettings
 import com.example.data.repository.VanFlowRepository
+import com.example.system.CapturePurpose
 import com.example.overlay.AutoClickerControlBar
 import com.example.overlay.AutoClickerTargetBadge
 import com.example.overlay.ColorPickerLoupeOverlay
@@ -137,6 +141,7 @@ class VanFlowOverlayService : Service() {
             owner.attachToView(this)
             setContent {
                 val settings by repository.settings.collectAsState(initial = OverlaySettings())
+                val currentSettings by rememberUpdatedState(settings)
                 VanFlowTheme {
                     FloatingBubbleButton(
                         settings = settings,
@@ -148,16 +153,29 @@ class VanFlowOverlayService : Service() {
                             }
                             OverlayBridge.setActiveTool(next)
                         },
+                        onDoubleTap = {
+                            executeQuickAction(currentSettings.bubbleDoubleTapAction)
+                        },
+                        onLongPress = {
+                            executeQuickAction(currentSettings.bubbleLongPressAction)
+                        },
                         onDrag = { dx, dy ->
                             params.x += dx.roundToInt()
                             params.y += dy.roundToInt()
                             runCatching { windowManager.updateViewLayout(this, params) }
                         },
                         onDragEnd = {
-                            val dm = resources.displayMetrics
-                            val targetX = if (params.x + width / 2 < dm.widthPixels / 2) 16 else dm.widthPixels - width - 16
-                            params.x = targetX.coerceAtLeast(0)
-                            runCatching { windowManager.updateViewLayout(this, params) }
+                            if (currentSettings.snapToEdge || currentSettings.bubbleStyle == "EDGE_HANDLE") {
+                                val margin = if (currentSettings.bubbleStyle == "EDGE_HANDLE") 0 else 16
+                                val dm = resources.displayMetrics
+                                val targetX = if (params.x + width / 2 < dm.widthPixels / 2) {
+                                    margin
+                                } else {
+                                    dm.widthPixels - width - margin
+                                }
+                                params.x = targetX.coerceAtLeast(0)
+                                runCatching { windowManager.updateViewLayout(this, params) }
+                            }
                         }
                     )
                 }
@@ -168,6 +186,26 @@ class VanFlowOverlayService : Service() {
         bubbleView = view
         bubbleOwner = owner
         bubbleParams = params
+    }
+
+    private fun executeQuickAction(action: String) {
+        when (action) {
+            "CROP_TO_AI" -> ScreenCaptureCoordinator.launchCapture(this, CapturePurpose.CROP_TO_AI)
+            "BROWSER" -> OverlayBridge.setActiveTool(FloatingToolMode.BROWSER)
+            "SCREEN_TRANSLATE" -> ScreenCaptureCoordinator.launchCapture(this, CapturePurpose.CROP_TO_TRANSLATE)
+            "HIDE_BUBBLE" -> stopSelf()
+            "HOME" -> {
+                if (!VanFlowAccessibilityService.performHome()) {
+                    Toast.makeText(this, "Aktifkan Aksesibilitas R Space terlebih dahulu", Toast.LENGTH_SHORT).show()
+                }
+            }
+            "SCREENSHOT" -> {
+                if (!VanFlowAccessibilityService.performScreenshot()) {
+                    Toast.makeText(this, "Aktifkan Aksesibilitas R Space terlebih dahulu", Toast.LENGTH_SHORT).show()
+                }
+            }
+            "NONE" -> Unit
+        }
     }
 
     private fun observeState() {
@@ -358,6 +396,18 @@ class VanFlowOverlayService : Service() {
                             croppedBitmap = croppedForAi,
                             cropUri = latestCropUri,
                             cropAttachVersion = cropAttachVersion,
+                            customBookmarks = settings.customBookmarks,
+                            onToggleBookmark = { title, url ->
+                                serviceScope.launch { repository.toggleCustomBookmark(title, url) }
+                            },
+                            onMinimizedChange = { minimized ->
+                                params.flags = if (minimized) {
+                                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                } else {
+                                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                }
+                                runCatching { windowManager.updateViewLayout(this@apply, params) }
+                            },
                             onDrag = dragWindow,
                             onClose = {
                                 OverlayBridge.setPendingBrowserQuery(null)

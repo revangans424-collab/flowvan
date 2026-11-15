@@ -4,9 +4,11 @@ import android.content.Context
 import android.media.AudioManager
 import android.view.KeyEvent
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -108,10 +110,13 @@ private data class QuickActionItem(
     val onClick: () -> Unit
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FloatingBubbleButton(
     settings: OverlaySettings,
     onTap: () -> Unit,
+    onDoubleTap: () -> Unit = {},
+    onLongPress: () -> Unit = {},
     onDrag: (dx: Float, dy: Float) -> Unit,
     onDragEnd: () -> Unit
 ) {
@@ -119,35 +124,78 @@ fun FloatingBubbleButton(
         runCatching { Color(android.graphics.Color.parseColor(settings.accentHex)) }
             .getOrDefault(CyanElectric)
     }
-    Box(
-        modifier = Modifier
-            .size(settings.bubbleSizeDp.dp)
-            .alpha(settings.bubbleOpacity)
-            .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(accent, IndigoElectric)
+    if (settings.bubbleStyle == "EDGE_HANDLE") {
+        Box(
+            modifier = Modifier
+                .width(18.dp)
+                .height(settings.bubbleSizeDp.coerceIn(52f, 80f).dp)
+                .alpha(settings.bubbleOpacity)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(accent, IndigoElectric)
+                    )
                 )
+                .border(1.5.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(50))
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragEnd = onDragEnd,
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            onDrag(dragAmount.x, dragAmount.y)
+                        }
+                    )
+                }
+                .combinedClickable(
+                    onClick = onTap,
+                    onDoubleClick = onDoubleTap,
+                    onLongClick = onLongPress
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .height(26.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White.copy(alpha = 0.9f))
             )
-            .border(2.dp, Color.White.copy(alpha = 0.5f), CircleShape)
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragEnd = onDragEnd,
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        onDrag(dragAmount.x, dragAmount.y)
-                    }
+        }
+    } else {
+        Box(
+            modifier = Modifier
+                .size(settings.bubbleSizeDp.dp)
+                .alpha(settings.bubbleOpacity)
+                .clip(CircleShape)
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(accent, IndigoElectric)
+                    )
                 )
-            }
-            .clickable(onClick = onTap),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.AutoAwesome,
-            contentDescription = "VanFlow Floating Bubble",
-            tint = Color.White,
-            modifier = Modifier.size((settings.bubbleSizeDp * 0.48f).dp)
-        )
+                .border(2.dp, Color.White.copy(alpha = 0.5f), CircleShape)
+                .pointerInput(Unit) {
+                    detectDragGestures(
+                        onDragEnd = onDragEnd,
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            onDrag(dragAmount.x, dragAmount.y)
+                        }
+                    )
+                }
+                .combinedClickable(
+                    onClick = onTap,
+                    onDoubleClick = onDoubleTap,
+                    onLongClick = onLongPress
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = "R Space Floating Bubble",
+                tint = Color.White,
+                modifier = Modifier.size((settings.bubbleSizeDp * 0.48f).dp)
+            )
+        }
     }
 }
 
@@ -202,7 +250,7 @@ fun FloatingCommandMenu(
                     Spacer(Modifier.width(8.dp))
                     Column {
                         Text(
-                            text = "VanFlow Hub",
+                            text = "R Space Hub",
                             style = MaterialTheme.typography.titleMedium,
                             color = SlateTextPrimary
                         )
@@ -223,7 +271,7 @@ fun FloatingCommandMenu(
                     ) {
                         Icon(
                             Icons.Rounded.OpenInNew,
-                            contentDescription = "Open VanFlow App",
+                            contentDescription = "Open R Space App",
                             tint = SlateTextSecondary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -455,7 +503,7 @@ fun FloatingCommandMenu(
 
                         if (pinnedApps.isEmpty()) {
                             Text(
-                                text = "No apps found. Pin shortcuts in VanFlow Customize.",
+                                text = "No apps found. Pin shortcuts in R Space Customize.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = SlateTextSecondary
                             )
@@ -519,7 +567,7 @@ fun FloatingCommandMenu(
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
                 Text(
-                    text = "VanFlow Free • v1.0",
+                    text = "R Space • v1.0",
                     style = MaterialTheme.typography.labelSmall,
                     color = SlateTextSecondary
                 )
@@ -574,7 +622,7 @@ private fun runAccessibilityOrPrompt(context: Context, action: () -> Boolean) {
     if (!action()) {
         Toast.makeText(
             context,
-            "Enable VanFlow Accessibility Service for system actions",
+            "Enable R Space Accessibility Service for system actions",
             Toast.LENGTH_SHORT
         ).show()
         context.startActivity(PermissionHelper.buildAccessibilitySettingsIntent())

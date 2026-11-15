@@ -1,8 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,15 +19,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,9 +43,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.preferences.OverlaySettings
 import com.example.overlay.FloatingBubbleButton
 import com.example.system.DeviceControlHelper
@@ -59,12 +68,28 @@ fun CustomizeScreen(
     onBubbleOpacityChange: (Float) -> Unit,
     onSnapToEdgeChange: (Boolean) -> Unit,
     onAccentHexChange: (String) -> Unit,
+    onBubbleStyleChange: (String) -> Unit,
+    onDoubleTapActionChange: (String) -> Unit,
+    onLongPressActionChange: (String) -> Unit,
     onTogglePinnedApp: (String) -> Unit,
-    onDarkThemeChange: (Boolean) -> Unit
+    onDarkThemeChange: (Boolean) -> Unit,
+    onOpenDeveloper: () -> Unit
 ) {
     val context = LocalContext.current
     val installedApps = remember { DeviceControlHelper.getInstalledLauncherApps(context) }
     val accentOptions = listOf("#38BDF8", "#818CF8", "#34D399", "#FB7185", "#FBBF24")
+    val doubleTapOptions = listOf(
+        "CROP_TO_AI" to "Crop to AI",
+        "BROWSER" to "Mini Browser",
+        "SCREEN_TRANSLATE" to "Translate",
+        "NONE" to "Nonaktif"
+    )
+    val longPressOptions = listOf(
+        "HIDE_BUBBLE" to "Sembunyikan",
+        "HOME" to "Home",
+        "SCREENSHOT" to "Screenshot",
+        "NONE" to "Nonaktif"
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -72,7 +97,7 @@ fun CustomizeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Text("Floating Bubble Appearance", style = MaterialTheme.typography.titleMedium)
+            Text("Tampilan & Mode Bubble", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -98,9 +123,25 @@ fun CustomizeScreen(
                         )
                     }
 
+                    Text("Mode Tampilan Mengambang", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FilterChip(
+                            selected = settings.bubbleStyle != "EDGE_HANDLE",
+                            onClick = { onBubbleStyleChange("BUBBLE") },
+                            label = { Text("Floating Bubble") },
+                            modifier = Modifier.testTag("style_bubble_chip")
+                        )
+                        FilterChip(
+                            selected = settings.bubbleStyle == "EDGE_HANDLE",
+                            onClick = { onBubbleStyleChange("EDGE_HANDLE") },
+                            label = { Text("Edge Panel Tipis") },
+                            modifier = Modifier.testTag("style_edge_chip")
+                        )
+                    }
+
                     Column {
                         Text(
-                            text = "Bubble Size: ${settings.bubbleSizeDp.roundToInt()} dp",
+                            text = "Ukuran: ${settings.bubbleSizeDp.roundToInt()} dp",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Slider(
@@ -113,7 +154,7 @@ fun CustomizeScreen(
 
                     Column {
                         Text(
-                            text = "Opacity: ${(settings.bubbleOpacity * 100).roundToInt()}%",
+                            text = "Transparansi: ${(settings.bubbleOpacity * 100).roundToInt()}%",
                             style = MaterialTheme.typography.bodySmall
                         )
                         Slider(
@@ -124,7 +165,7 @@ fun CustomizeScreen(
                         )
                     }
 
-                    Text("Bubble Accent Color", style = MaterialTheme.typography.bodySmall)
+                    Text("Warna Aksen", style = MaterialTheme.typography.bodySmall)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         accentOptions.forEach { hex ->
                             val color = Color(android.graphics.Color.parseColor(hex))
@@ -159,7 +200,7 @@ fun CustomizeScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Snap Bubble to Screen Edge", style = MaterialTheme.typography.bodyMedium)
+                        Text("Tempel ke Tepi Layar", style = MaterialTheme.typography.bodyMedium)
                         Switch(
                             checked = settings.snapToEdge,
                             onCheckedChange = onSnapToEdgeChange
@@ -182,6 +223,48 @@ fun CustomizeScreen(
             }
         }
 
+        // Quick Gestures Card
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Gestur Cepat Bubble / Edge Panel", style = MaterialTheme.typography.titleSmall)
+                    Text("Ketuk 2x (Double Tap)", style = MaterialTheme.typography.bodySmall, color = CyanElectric)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        doubleTapOptions.forEach { (key, label) ->
+                            FilterChip(
+                                selected = settings.bubbleDoubleTapAction == key,
+                                onClick = { onDoubleTapActionChange(key) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+
+                    Text("Tekan Lama (Long Press)", style = MaterialTheme.typography.bodySmall, color = EmeraldMint)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        longPressOptions.forEach { (key, label) ->
+                            FilterChip(
+                                selected = settings.bubbleLongPressAction == key,
+                                onClick = { onLongPressActionChange(key) },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Card(
                 shape = RoundedCornerShape(20.dp),
@@ -193,7 +276,7 @@ fun CustomizeScreen(
                 ) {
                     Text("Overlay & Accessibility Controls", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = "VanFlow uses Android Overlay & Accessibility APIs strictly to render floating tools, trigger Assistive Touch actions, and perform Auto Clicker gestures. No data is sold or tracked.",
+                        text = "R Space menggunakan Android Overlay & Accessibility API khusus untuk menampilkan alat mengambang, aksi Assistive Touch, dan Auto Clicker. Tanpa iklan & tanpa pelacakan data.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -219,6 +302,57 @@ fun CustomizeScreen(
                             Text(if (permissions.accessibilityEnabled) "A11y ON" else "Enable A11y")
                         }
                     }
+                }
+            }
+        }
+
+        // About Developer Shortcut Card
+        item {
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(onClick = onOpenDeveloper)
+                    .testTag("customize_open_developer_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_developer_profile),
+                        contentDescription = "Rizki Revandita Pratama",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, CyanElectric, CircleShape)
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "About Developer",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CyanElectric
+                        )
+                        Text(
+                            text = "RIZKI REVANDITA PRATAMA",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Instagram • Telegram • TikTok",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "Buka About Developer",
+                        tint = CyanElectric
+                    )
                 }
             }
         }

@@ -1,6 +1,6 @@
 {
-  "name": "VanFlow",
-  "description": "All-in-one floating productivity, assistive touch, AI assistant, screen translator, and automation toolkit.",
+  "name": "R Space",
+  "description": "R Space — all-in-one floating productivity, assistive touch, mini AI browser, screen translator, and automation toolkit.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

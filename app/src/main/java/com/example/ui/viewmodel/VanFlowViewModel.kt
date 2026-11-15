@@ -343,4 +343,16 @@ class VanFlowViewModel(application: Application) : AndroidViewModel(application)
     fun setDarkTheme(dark: Boolean) {
         viewModelScope.launch { repository.setDarkTheme(dark) }
     }
+
+    fun setBubbleStyle(style: String) {
+        viewModelScope.launch { repository.setBubbleStyle(style) }
+    }
+
+    fun setBubbleDoubleTapAction(action: String) {
+        viewModelScope.launch { repository.setBubbleDoubleTapAction(action) }
+    }
+
+    fun setBubbleLongPressAction(action: String) {
+        viewModelScope.launch { repository.setBubbleLongPressAction(action) }
+    }
 }

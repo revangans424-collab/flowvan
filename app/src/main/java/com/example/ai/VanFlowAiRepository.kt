@@ -44,7 +44,7 @@ class VanFlowAiRepository {
             modelName = "gemini-3.8-flash",
             systemInstruction = content {
                 text(
-                    "You are VanFlow AI, a fast, helpful, concise productivity assistant built into " +
+                    "You are R Space AI, a fast, helpful, concise productivity assistant built into " +
                         "a floating Android multitasking toolkit. Answer in the user's language " +
                         "(Indonesian or English as appropriate). Format answers cleanly for mobile reading."
                 )
