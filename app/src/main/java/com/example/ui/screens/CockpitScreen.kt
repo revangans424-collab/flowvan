@@ -69,7 +69,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.capture.ScreenCaptureActivity
+import com.example.capture.ScreenCaptureCoordinator
+import com.example.capture.ScreenCaptureCoordinator.findActivity
 import com.example.service.VanFlowOverlayService
 import com.example.system.CapturePurpose
 import com.example.system.FloatingToolMode
@@ -109,7 +110,11 @@ fun CockpitScreen(
         ActivityResultContracts.RequestPermission()
     ) { onRefreshPermissions() }
 
-    fun ensureOverlayAndLaunch(mode: FloatingToolMode? = null, capture: CapturePurpose? = null) {
+    fun ensureOverlayAndLaunch(
+        mode: FloatingToolMode? = null,
+        capture: CapturePurpose? = null,
+        minimizeApp: Boolean = false
+    ) {
         if (!permissions.overlayGranted) {
             Toast.makeText(
                 context,
@@ -123,8 +128,15 @@ fun CockpitScreen(
             VanFlowOverlayService.start(context)
         }
         if (capture != null) {
-            ScreenCaptureActivity.launch(context, capture)
+            ScreenCaptureCoordinator.launchCapture(
+                context = context,
+                purpose = capture,
+                minimizeCurrentApp = minimizeApp
+            )
         } else if (mode != null) {
+            if (minimizeApp) {
+                context.findActivity()?.moveTaskToBack(true)
+            }
             OverlayBridge.setActiveTool(mode)
         }
     }
@@ -132,22 +144,21 @@ fun CockpitScreen(
     val toolTiles = listOf(
         ToolTile(
             id = "ask_ai",
-            title = "Ask AI Chat",
-            subtitle = "Floating Gemini 3.8",
+            title = "Ask AI (Mini)",
+            subtitle = "Floating Mini-Browser AI",
             icon = Icons.Rounded.AutoAwesome,
             accent = CyanElectric,
             onClick = {
-                if (permissions.overlayGranted) ensureOverlayAndLaunch(mode = FloatingToolMode.ASK_AI)
-                else onNavigateToAi(0)
+                ensureOverlayAndLaunch(mode = FloatingToolMode.BROWSER, minimizeApp = true)
             }
         ),
         ToolTile(
             id = "crop_ai",
             title = "Crop to AI",
-            subtitle = "Circle screen & ask",
+            subtitle = "Circle screen → Mini Browser",
             icon = Icons.Rounded.Crop,
             accent = IndigoElectric,
-            onClick = { ensureOverlayAndLaunch(capture = CapturePurpose.CROP_TO_AI) }
+            onClick = { ensureOverlayAndLaunch(capture = CapturePurpose.CROP_TO_AI, minimizeApp = true) }
         ),
         ToolTile(
             id = "screen_translate",
@@ -156,8 +167,11 @@ fun CockpitScreen(
             icon = Icons.Rounded.Translate,
             accent = EmeraldMint,
             onClick = {
-                if (permissions.overlayGranted) ensureOverlayAndLaunch(capture = CapturePurpose.CROP_TO_TRANSLATE)
-                else onNavigateToAi(1)
+                if (permissions.overlayGranted) {
+                    ensureOverlayAndLaunch(capture = CapturePurpose.CROP_TO_TRANSLATE, minimizeApp = true)
+                } else {
+                    onNavigateToAi(1)
+                }
             }
         ),
         ToolTile(
@@ -167,7 +181,7 @@ fun CockpitScreen(
             icon = Icons.Rounded.Subtitles,
             accent = EmeraldMint,
             onClick = {
-                if (permissions.overlayGranted) ensureOverlayAndLaunch(mode = FloatingToolMode.SUBTITLE_TRANSLATE)
+                if (permissions.overlayGranted) ensureOverlayAndLaunch(mode = FloatingToolMode.SUBTITLE_TRANSLATE, minimizeApp = true)
                 else onNavigateToAi(1)
             }
         ),
@@ -178,7 +192,7 @@ fun CockpitScreen(
             icon = Icons.Rounded.AdsClick,
             accent = AmberGold,
             onClick = {
-                if (permissions.overlayGranted) ensureOverlayAndLaunch(mode = FloatingToolMode.AUTO_CLICKER)
+                if (permissions.overlayGranted) ensureOverlayAndLaunch(mode = FloatingToolMode.AUTO_CLICKER, minimizeApp = true)
                 else onNavigateToToolTab(3)
             }
         ),
@@ -193,12 +207,11 @@ fun CockpitScreen(
         ToolTile(
             id = "floating_browser",
             title = "Mini Browser",
-            subtitle = "Search & browse",
+            subtitle = "Search & AI browse",
             icon = Icons.Rounded.Public,
             accent = IndigoElectric,
             onClick = {
-                if (permissions.overlayGranted) ensureOverlayAndLaunch(mode = FloatingToolMode.BROWSER)
-                else onNavigateToToolTab(4)
+                ensureOverlayAndLaunch(mode = FloatingToolMode.BROWSER, minimizeApp = true)
             }
         ),
         ToolTile(
@@ -230,7 +243,7 @@ fun CockpitScreen(
             icon = Icons.Rounded.Colorize,
             accent = RoseCoral,
             onClick = {
-                if (permissions.overlayGranted) ensureOverlayAndLaunch(capture = CapturePurpose.COLOR_PICKER)
+                if (permissions.overlayGranted) ensureOverlayAndLaunch(capture = CapturePurpose.COLOR_PICKER, minimizeApp = true)
                 else onNavigateToToolTab(2)
             }
         ),

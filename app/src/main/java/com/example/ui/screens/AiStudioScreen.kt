@@ -65,7 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.ai.AiChatMessage
-import com.example.capture.ScreenCaptureActivity
+import com.example.capture.ScreenCaptureCoordinator
 import com.example.service.VanFlowOverlayService
 import com.example.system.CapturePurpose
 import com.example.system.DeviceControlHelper
@@ -140,7 +140,11 @@ fun AiStudioScreen(
                         context.startActivity(PermissionHelper.buildOverlaySettingsIntent(context))
                     } else {
                         VanFlowOverlayService.start(context)
-                        ScreenCaptureActivity.launch(context, CapturePurpose.CROP_TO_AI)
+                        ScreenCaptureCoordinator.launchCapture(
+                            context = context,
+                            purpose = CapturePurpose.CROP_TO_AI,
+                            minimizeCurrentApp = true
+                        )
                     }
                 }
             )
@@ -160,7 +164,11 @@ fun AiStudioScreen(
                         if (subtitle) {
                             OverlayBridge.setActiveTool(FloatingToolMode.SUBTITLE_TRANSLATE)
                         } else {
-                            ScreenCaptureActivity.launch(context, CapturePurpose.CROP_TO_TRANSLATE)
+                            ScreenCaptureCoordinator.launchCapture(
+                                context = context,
+                                purpose = CapturePurpose.CROP_TO_TRANSLATE,
+                                minimizeCurrentApp = true
+                            )
                         }
                     }
                 }

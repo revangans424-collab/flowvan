@@ -2,10 +2,15 @@ package com.example.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.graphics.Bitmap
 import android.graphics.Path
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.view.Display
 import android.view.accessibility.AccessibilityEvent
+import androidx.annotation.RequiresApi
 import com.example.system.ClickTargetPoint
 import com.example.system.OverlayBridge
 import kotlinx.coroutines.CoroutineScope
@@ -91,6 +96,49 @@ class VanFlowAccessibilityService : AccessibilityService() {
 
     fun executeAction(action: Int): Boolean {
         return performGlobalAction(action)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun captureScreenSilently(
+        allowRetry: Boolean = true,
+        onResult: (Bitmap?) -> Unit
+    ) {
+        try {
+            takeScreenshot(
+                Display.DEFAULT_DISPLAY,
+                mainExecutor,
+                object : TakeScreenshotCallback {
+                    override fun onSuccess(screenshot: ScreenshotResult) {
+                        val softBitmap = try {
+                            val buffer = screenshot.hardwareBuffer
+                            val hwBitmap = Bitmap.wrapHardwareBuffer(buffer, screenshot.colorSpace)
+                            buffer.close()
+                            val copy = hwBitmap?.copy(Bitmap.Config.ARGB_8888, false)
+                            hwBitmap?.recycle()
+                            copy
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed converting Accessibility screenshot HardwareBuffer", e)
+                            null
+                        }
+                        onResult(softBitmap)
+                    }
+
+                    override fun onFailure(errorCode: Int) {
+                        Log.w(TAG, "takeScreenshot failed with errorCode=$errorCode")
+                        if (allowRetry && errorCode == ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT) {
+                            Handler(Looper.getMainLooper()).postDelayed({
+                                captureScreenSilently(allowRetry = false, onResult = onResult)
+                            }, 750L)
+                        } else {
+                            onResult(null)
+                        }
+                    }
+                }
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "takeScreenshot threw exception", e)
+            onResult(null)
+        }
     }
 
     companion object {

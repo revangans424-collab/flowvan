@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ai.AiChatMessage
 import com.example.ai.TranslationResult
 import com.example.ai.VanFlowAiRepository
-import com.example.capture.ScreenCaptureActivity
+import com.example.capture.ScreenCaptureCoordinator
 import com.example.system.CapturePurpose
 import com.example.system.DeviceControlHelper
 import com.example.system.FloatingToolMode
@@ -340,8 +340,7 @@ fun FloatingAskAiWindow(
                 ) {
                     IconButton(
                         onClick = {
-                            OverlayBridge.setActiveTool(FloatingToolMode.NONE)
-                            ScreenCaptureActivity.launch(context, CapturePurpose.CROP_TO_AI)
+                            ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_AI)
                         },
                         modifier = Modifier
                             .size(40.dp)
@@ -470,8 +469,7 @@ fun FloatingTranslateWindow(
             ) {
                 Button(
                     onClick = {
-                        OverlayBridge.setActiveTool(FloatingToolMode.NONE)
-                        ScreenCaptureActivity.launch(context, CapturePurpose.CROP_TO_TRANSLATE)
+                        ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_TRANSLATE)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldMint, contentColor = ObsidianBackground),
                     modifier = Modifier.weight(1f)

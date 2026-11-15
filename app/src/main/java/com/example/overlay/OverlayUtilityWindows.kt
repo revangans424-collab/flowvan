@@ -1,11 +1,7 @@
 package com.example.overlay
 
-import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
-import android.view.ViewGroup
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -30,8 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmark
@@ -41,7 +35,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwipeUp
 import androidx.compose.material3.Button
@@ -82,7 +75,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.data.local.FloatingNoteEntity
 import com.example.data.repository.VanFlowRepository
 import com.example.scanner.DocumentPdfHelper
@@ -430,100 +422,6 @@ fun FloatingNotesWindow(
                 }
             }
             Spacer(Modifier.height(8.dp))
-        }
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-fun FloatingBrowserWindow(
-    initialQuery: String?,
-    onDrag: (Float, Float) -> Unit,
-    onClose: () -> Unit
-) {
-    val startUrl = remember(initialQuery) {
-        if (initialQuery.isNullOrBlank()) "https://www.google.com"
-        else if (initialQuery.startsWith("http")) initialQuery
-        else "https://www.google.com/search?q=${android.net.Uri.encode(initialQuery)}"
-    }
-    var urlInput by remember(startUrl) { mutableStateOf(startUrl) }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-
-    Surface(
-        modifier = Modifier
-            .width(340.dp)
-            .height(450.dp)
-            .border(1.dp, ObsidianOutline, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = ObsidianSurface.copy(alpha = 0.98f)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            FloatingWindowHeader(
-                title = "Floating Browser",
-                accentColor = CyanElectric,
-                onDrag = onDrag,
-                onClose = onClose
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                IconButton(onClick = { webViewRef?.goBack() }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = SlateTextPrimary, modifier = Modifier.size(16.dp))
-                }
-                IconButton(onClick = { webViewRef?.goForward() }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, "Forward", tint = SlateTextPrimary, modifier = Modifier.size(16.dp))
-                }
-                OutlinedTextField(
-                    value = urlInput,
-                    onValueChange = { urlInput = it },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = {
-                        val dest = urlInput.trim().let {
-                            when {
-                                it.startsWith("http://") || it.startsWith("https://") -> it
-                                it.contains(".") && !it.contains(" ") -> "https://$it"
-                                else -> "https://www.google.com/search?q=${android.net.Uri.encode(it)}"
-                            }
-                        }
-                        urlInput = dest
-                        webViewRef?.loadUrl(dest)
-                    },
-                    modifier = Modifier.size(34.dp)
-                ) {
-                    Icon(Icons.Rounded.Refresh, "Go", tint = CyanElectric, modifier = Modifier.size(18.dp))
-                }
-            }
-
-            AndroidView(
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT
-                        )
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                if (!url.isNullOrBlank()) urlInput = url
-                            }
-                        }
-                        loadUrl(startUrl)
-                        webViewRef = this
-                    }
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-            )
         }
     }
 }

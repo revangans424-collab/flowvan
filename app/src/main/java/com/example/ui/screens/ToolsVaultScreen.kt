@@ -69,7 +69,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.example.capture.ScreenCaptureActivity
+import com.example.capture.ScreenCaptureCoordinator
 import com.example.data.local.AutoClickerProfileEntity
 import com.example.data.local.ColorSwatchEntity
 import com.example.data.local.FloatingNoteEntity
@@ -369,7 +369,11 @@ private fun ColorsSubScreen(
                                     context.startActivity(PermissionHelper.buildOverlaySettingsIntent(context))
                                 } else {
                                     VanFlowOverlayService.start(context)
-                                    ScreenCaptureActivity.launch(context, CapturePurpose.COLOR_PICKER)
+                                    ScreenCaptureCoordinator.launchCapture(
+                                        context = context,
+                                        purpose = CapturePurpose.COLOR_PICKER,
+                                        minimizeCurrentApp = true
+                                    )
                                 }
                             },
                             modifier = Modifier.weight(1f)

@@ -83,7 +83,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.capture.ScreenCaptureActivity
+import com.example.capture.ScreenCaptureCoordinator
 import com.example.data.preferences.OverlaySettings
 import com.example.service.VanFlowAccessibilityService
 import com.example.system.CapturePurpose
@@ -273,22 +273,22 @@ fun FloatingCommandMenu(
                 0 -> {
                     val tools = listOf(
                         QuickActionItem("Ask AI", Icons.Rounded.AutoAwesome, CyanElectric) {
-                            OverlayBridge.setActiveTool(FloatingToolMode.ASK_AI)
+                            OverlayBridge.setActiveTool(FloatingToolMode.BROWSER)
                         },
                         QuickActionItem("Crop to AI", Icons.Rounded.Crop, IndigoElectric) {
                             onClose()
-                            ScreenCaptureActivity.launch(context, CapturePurpose.CROP_TO_AI)
+                            ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_AI)
                         },
                         QuickActionItem("Screen Trans", Icons.Rounded.Translate, Color(0xFF34D399)) {
                             onClose()
-                            ScreenCaptureActivity.launch(context, CapturePurpose.CROP_TO_TRANSLATE)
+                            ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_TRANSLATE)
                         },
                         QuickActionItem("Subtitle", Icons.Rounded.Subtitles, Color(0xFF34D399)) {
                             OverlayBridge.setActiveTool(FloatingToolMode.SUBTITLE_TRANSLATE)
                         },
                         QuickActionItem("Crop Search", Icons.Rounded.Public, Color(0xFF60A5FA)) {
                             onClose()
-                            ScreenCaptureActivity.launch(context, CapturePurpose.CROP_TO_SEARCH)
+                            ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.CROP_TO_SEARCH)
                         },
                         QuickActionItem("Browser", Icons.Rounded.Public, CyanElectric) {
                             OverlayBridge.setActiveTool(FloatingToolMode.BROWSER)
@@ -301,7 +301,7 @@ fun FloatingCommandMenu(
                         },
                         QuickActionItem("Color Pick", Icons.Rounded.Colorize, Color(0xFFFB7185)) {
                             onClose()
-                            ScreenCaptureActivity.launch(context, CapturePurpose.COLOR_PICKER)
+                            ScreenCaptureCoordinator.launchCapture(context, CapturePurpose.COLOR_PICKER)
                         },
                         QuickActionItem("Draw Screen", Icons.Rounded.Brush, Color(0xFFF472B6)) {
                             OverlayBridge.setActiveTool(FloatingToolMode.DRAW_ON_SCREEN)

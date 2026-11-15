@@ -2,6 +2,7 @@ package com.example.overlay
 
 import android.graphics.Bitmap
 import android.graphics.RectF
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -32,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,7 +66,7 @@ import kotlin.math.roundToInt
 fun FullScreenCropOverlay(
     capturedBitmap: Bitmap,
     purposeLabel: String,
-    onAskVanFlowAi: (Bitmap) -> Unit,
+    onAskMiniBrowserAi: (Bitmap, Uri) -> Unit,
     onTranslateCrop: (Bitmap) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -75,6 +77,8 @@ fun FullScreenCropOverlay(
     var actionBarSize by remember { mutableStateOf(IntSize.Zero) }
     var selectionRect by remember { mutableStateOf(RectF()) }
     var isDragging by remember { mutableStateOf(false) }
+    var autoSendOnRelease by remember { mutableStateOf(false) }
+    var wasDragging by remember { mutableStateOf(false) }
 
     val marginPx = with(density) { 12.dp.toPx() }
     val topSafePx = with(density) { 42.dp.toPx() }
@@ -86,6 +90,20 @@ fun FullScreenCropOverlay(
             Toast.makeText(context, "Tarik kotak untuk memilih area layar", Toast.LENGTH_SHORT).show()
         }
         return cropped
+    }
+
+    fun sendCropToMiniBrowser() {
+        val cropped = getValidCrop() ?: return
+        val (_, uri) = CropShareHelper.saveCropToCache(context, cropped)
+        CropShareHelper.copyCropUriToClipboard(context, uri)
+        onAskMiniBrowserAi(cropped, uri)
+    }
+
+    LaunchedEffect(isDragging) {
+        if (wasDragging && !isDragging && autoSendOnRelease && selectionRect.width() > 24f) {
+            sendCropToMiniBrowser()
+        }
+        wasDragging = isDragging
     }
 
     Box(
@@ -110,16 +128,16 @@ fun FullScreenCropOverlay(
             modifier = Modifier.fillMaxSize()
         )
 
-        // Subtle instruction header at top
+        // Subtle instruction header + Auto-on-release toggle at top
         Surface(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 38.dp),
             shape = RoundedCornerShape(50),
-            color = ObsidianSurface.copy(alpha = 0.88f)
+            color = ObsidianSurface.copy(alpha = 0.90f)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -129,15 +147,25 @@ fun FullScreenCropOverlay(
                     color = SlateTextPrimary
                 )
                 Text(
-                    text = "• Seret kotak untuk crop",
+                    text = "• Seret area",
                     style = MaterialTheme.typography.labelSmall,
                     color = SlateTextSecondary
+                )
+                Text(
+                    text = if (autoSendOnRelease) "Auto: ON" else "Auto: OFF",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (autoSendOnRelease) ObsidianBackground else CyanElectric,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (autoSendOnRelease) CyanElectric else ObsidianCardElevated)
+                        .clickable { autoSendOnRelease = !autoSendOnRelease }
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
         }
 
         // Dynamic Action Pill directly beneath (or above) the selection rectangle
-        val barWidthPx = actionBarSize.width.takeIf { it > 0 } ?: with(density) { 320.dp.roundToPx() }
+        val barWidthPx = actionBarSize.width.takeIf { it > 0 } ?: with(density) { 330.dp.roundToPx() }
         val barHeightPx = actionBarSize.height.takeIf { it > 0 } ?: with(density) { 64.dp.roundToPx() }
         val screenW = containerSize.width.takeIf { it > 0 } ?: 1080
         val screenH = containerSize.height.takeIf { it > 0 } ?: 1920
@@ -176,10 +204,7 @@ fun FullScreenCropOverlay(
                         icon = Icons.Rounded.AutoAwesome,
                         background = CyanElectric,
                         contentColor = ObsidianBackground,
-                        onClick = {
-                            val cropped = getValidCrop() ?: return@CropPillButton
-                            onAskVanFlowAi(cropped)
-                        }
+                        onClick = { sendCropToMiniBrowser() }
                     )
                     CropPillButton(
                         label = "Google",

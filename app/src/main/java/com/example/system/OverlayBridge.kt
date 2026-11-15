@@ -1,6 +1,7 @@
 package com.example.system
 
 import android.graphics.Bitmap
+import android.net.Uri
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class FloatingToolMode {
     NONE,
     MENU,
+    CAPTURE_PERMISSION_GUIDE,
     ASK_AI,
     SCREEN_TRANSLATE,
     SUBTITLE_TRANSLATE,
@@ -54,6 +56,12 @@ object OverlayBridge {
     private val _pendingCroppedAiBitmap = MutableStateFlow<Bitmap?>(null)
     val pendingCroppedAiBitmap: StateFlow<Bitmap?> = _pendingCroppedAiBitmap.asStateFlow()
 
+    private val _latestCropCacheUri = MutableStateFlow<Uri?>(null)
+    val latestCropCacheUri: StateFlow<Uri?> = _latestCropCacheUri.asStateFlow()
+
+    private val _cropAttachVersion = MutableStateFlow(0)
+    val cropAttachVersion: StateFlow<Int> = _cropAttachVersion.asStateFlow()
+
     private val _pendingBrowserQuery = MutableStateFlow<String?>(null)
     val pendingBrowserQuery: StateFlow<String?> = _pendingBrowserQuery.asStateFlow()
 
@@ -72,6 +80,8 @@ object OverlayBridge {
     val accessibilityConnected: StateFlow<Boolean> = _accessibilityConnected.asStateFlow()
 
     var pendingCapturePurpose: CapturePurpose = CapturePurpose.CROP_TO_AI
+    @Volatile
+    var preferMediaProjectionThisSession: Boolean = false
 
     fun setOverlayRunning(running: Boolean) {
         _isOverlayRunning.value = running
@@ -96,6 +106,17 @@ object OverlayBridge {
 
     fun setPendingCroppedAiBitmap(bitmap: Bitmap?) {
         _pendingCroppedAiBitmap.value = bitmap
+    }
+
+    fun setLatestCropResult(bitmap: Bitmap?, uri: Uri?) {
+        _pendingCroppedAiBitmap.value = bitmap
+        _latestCropCacheUri.value = uri
+        _cropAttachVersion.value = _cropAttachVersion.value + 1
+    }
+
+    fun clearCropAttachment() {
+        _pendingCroppedAiBitmap.value = null
+        _latestCropCacheUri.value = null
     }
 
     fun setPendingBrowserQuery(query: String?) {

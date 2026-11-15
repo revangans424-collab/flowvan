@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">VanFlow</string>
     <string name="accessibility_service_label">VanFlow Assistive &amp; Auto Clicker</string>
-    <string name="accessibility_service_description">Enables VanFlow Assistive Touch system actions (Back, Home, Recents, Screenshot, Lock Screen, Split Screen) and Auto Clicker touch/swipe automation.</string>
+    <string name="accessibility_service_description">Enables VanFlow one-time silent screen capture for Crop &amp; AI without repeated system dialogs, plus Assistive Touch actions and Auto Clicker gestures.</string>
     <string name="overlay_notification_channel_name">VanFlow Floating Bubble</string>
     <string name="overlay_notification_title">VanFlow is active</string>
     <string name="overlay_notification_text">Tap the floating bubble anytime for AI, translation, and multitasking tools.</string>

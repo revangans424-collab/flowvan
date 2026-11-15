@@ -28,9 +28,10 @@ import com.example.overlay.AutoClickerControlBar
 import com.example.overlay.AutoClickerTargetBadge
 import com.example.overlay.ColorPickerLoupeOverlay
 import com.example.overlay.DrawOnScreenOverlay
+import com.example.overlay.FloatingAiBrowserWindow
 import com.example.overlay.FloatingAskAiWindow
-import com.example.overlay.FloatingBrowserWindow
 import com.example.overlay.FloatingBubbleButton
+import com.example.overlay.FloatingCapturePermissionCard
 import com.example.overlay.FloatingCalculatorWindow
 import com.example.overlay.FloatingCommandMenu
 import com.example.overlay.FloatingNotesWindow
@@ -261,6 +262,8 @@ class VanFlowOverlayService : Service() {
                 val notes by repository.notes.collectAsState(initial = emptyList())
                 val captured by OverlayBridge.capturedScreenBitmap.collectAsState()
                 val croppedForAi by OverlayBridge.pendingCroppedAiBitmap.collectAsState()
+                val latestCropUri by OverlayBridge.latestCropCacheUri.collectAsState()
+                val cropAttachVersion by OverlayBridge.cropAttachVersion.collectAsState()
                 val browserQuery by OverlayBridge.pendingBrowserQuery.collectAsState()
                 val isClickerRunning by OverlayBridge.isAutoClickerRunning.collectAsState()
                 val clickerInterval by OverlayBridge.clickerIntervalMs.collectAsState()
@@ -279,6 +282,11 @@ class VanFlowOverlayService : Service() {
                             onClose = { OverlayBridge.setActiveTool(FloatingToolMode.NONE) },
                             onOpenMainApp = { route -> openMainApp(route) },
                             onStopOverlay = { stopSelf() }
+                        )
+
+                        FloatingToolMode.CAPTURE_PERMISSION_GUIDE -> FloatingCapturePermissionCard(
+                            onDrag = dragWindow,
+                            onClose = { OverlayBridge.setActiveTool(FloatingToolMode.NONE) }
                         )
 
                         FloatingToolMode.ASK_AI -> FloatingAskAiWindow(
@@ -327,10 +335,10 @@ class VanFlowOverlayService : Service() {
                                 FullScreenCropOverlay(
                                     capturedBitmap = bmp,
                                     purposeLabel = label,
-                                    onAskVanFlowAi = { cropped ->
+                                    onAskMiniBrowserAi = { cropped, uri ->
                                         OverlayBridge.setCapturedScreenBitmap(null)
-                                        OverlayBridge.setPendingCroppedAiBitmap(cropped)
-                                        OverlayBridge.setActiveTool(FloatingToolMode.ASK_AI)
+                                        OverlayBridge.setLatestCropResult(cropped, uri)
+                                        OverlayBridge.setActiveTool(FloatingToolMode.BROWSER)
                                     },
                                     onTranslateCrop = { cropped ->
                                         OverlayBridge.setCapturedScreenBitmap(cropped)
@@ -344,8 +352,12 @@ class VanFlowOverlayService : Service() {
                             }
                         }
 
-                        FloatingToolMode.BROWSER -> FloatingBrowserWindow(
+                        FloatingToolMode.BROWSER -> FloatingAiBrowserWindow(
+                            aiRepository = aiRepository,
                             initialQuery = browserQuery,
+                            croppedBitmap = croppedForAi,
+                            cropUri = latestCropUri,
+                            cropAttachVersion = cropAttachVersion,
                             onDrag = dragWindow,
                             onClose = {
                                 OverlayBridge.setPendingBrowserQuery(null)
