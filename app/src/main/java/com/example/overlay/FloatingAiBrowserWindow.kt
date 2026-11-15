@@ -11,7 +11,6 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import android.view.ViewGroup
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -135,7 +134,8 @@ fun FloatingAiBrowserWindow(
     var isExpanded by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     var cropBase64 by remember(cropAttachVersion, croppedBitmap) { mutableStateOf<String?>(null) }
-    var lastAutoInjectedKey by remember { mutableStateOf("") }
+    var isPageReady by remember { mutableStateOf(false) }
+    var injectedCropVersion by remember { mutableStateOf(-1) }
 
     // Gemini instant tab state (login-free fallback inside mini browser)
     val instantMessages = remember { mutableStateListOf<AiChatMessage>() }
@@ -172,60 +172,43 @@ fun FloatingAiBrowserWindow(
                     var dt = new DataTransfer();
                     dt.items.add(file);
 
-                    var attached = false;
-                    var fileInputs = document.querySelectorAll('input[type="file"]');
-                    for (var j = 0; j < fileInputs.length; j++) {
-                        try {
-                            fileInputs[j].files = dt.files;
-                            fileInputs[j].dispatchEvent(new Event('input', { bubbles: true }));
-                            fileInputs[j].dispatchEvent(new Event('change', { bubbles: true }));
-                            attached = true;
-                        } catch (e) {}
+                    // Attach to ONLY the first image file input so it never duplicates 2-3x
+                    var fileInput = document.querySelector('input[type="file"][accept*="image"]') ||
+                        document.querySelector('input[type="file"]');
+                    if (fileInput) {
+                        fileInput.files = dt.files;
+                        fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+                        return 'OK_INPUT';
                     }
 
+                    // Fallback: single paste event only when no file input is mounted
                     var target = document.querySelector('#prompt-textarea, textarea, [contenteditable="true"], input[type="search"], input[type="text"]');
                     if (target) {
                         target.focus();
-                        try {
-                            var pasteEvent = new ClipboardEvent('paste', {
-                                bubbles: true,
-                                cancelable: true,
-                                clipboardData: dt
-                            });
-                            target.dispatchEvent(pasteEvent);
-                            attached = true;
-                        } catch (e) {}
-                        try {
-                            var dropEvent = new DragEvent('drop', {
-                                bubbles: true,
-                                cancelable: true,
-                                dataTransfer: dt
-                            });
-                            target.dispatchEvent(dropEvent);
-                        } catch (e) {}
+                        var pasteEvent = new ClipboardEvent('paste', {
+                            bubbles: true,
+                            cancelable: true,
+                            clipboardData: dt
+                        });
+                        target.dispatchEvent(pasteEvent);
+                        return 'OK_PASTE';
                     }
-                    return attached ? 'OK' : 'NO_TARGET';
+                    return 'NO_TARGET';
                 } catch (err) {
                     return 'ERR:' + err.message;
                 }
             })();
         """.trimIndent()
-        view.evaluateJavascript(js) { res ->
-            if (res?.contains("OK") == true) {
-                Toast.makeText(context, "Foto crop dikirim ke web AI", Toast.LENGTH_SHORT).show()
-            }
-        }
+        view.evaluateJavascript(js, null)
     }
 
-    LaunchedEffect(cropAttachVersion, cropBase64, webViewRef, selectedEngine) {
+    LaunchedEffect(isPageReady, cropAttachVersion, cropBase64, webViewRef, selectedEngine) {
         val b64 = cropBase64
         val wv = webViewRef
-        if (b64 != null && wv != null && selectedEngine.url != null) {
-            val key = "$cropAttachVersion:${selectedEngine.name}"
-            if (lastAutoInjectedKey != key) {
-                lastAutoInjectedKey = key
-                injectCroppedPhotoIntoWebView(wv, b64)
-            }
+        if (isPageReady && b64 != null && wv != null && selectedEngine.url != null && injectedCropVersion != cropAttachVersion) {
+            injectedCropVersion = cropAttachVersion
+            kotlinx.coroutines.delay(250L)
+            injectCroppedPhotoIntoWebView(wv, b64)
         }
     }
 
@@ -304,6 +287,8 @@ fun FloatingAiBrowserWindow(
                                 selectedEngine = engine
                                 engine.url?.let { targetUrl ->
                                     urlInput = targetUrl
+                                    isPageReady = false
+                                    injectedCropVersion = -1
                                     webViewRef?.loadUrl(targetUrl)
                                 }
                             }
@@ -564,6 +549,7 @@ fun FloatingAiBrowserWindow(
                                 }
                             }
                             urlInput = dest
+                            isPageReady = false
                             webViewRef?.loadUrl(dest)
                         },
                         modifier = Modifier.size(30.dp)
@@ -620,9 +606,7 @@ fun FloatingAiBrowserWindow(
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     if (!url.isNullOrBlank()) urlInput = url
-                                    if (cropBase64 != null) {
-                                        injectCroppedPhotoIntoWebView(view, cropBase64)
-                                    }
+                                    isPageReady = true
                                 }
                             }
 
@@ -635,11 +619,6 @@ fun FloatingAiBrowserWindow(
                                     val cachedUri = currentCropUri
                                     if (cachedUri != null && filePathCallback != null) {
                                         filePathCallback.onReceiveValue(arrayOf(cachedUri))
-                                        Toast.makeText(
-                                            ctx,
-                                            "Foto crop otomatis dilampirkan",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
                                         return true
                                     }
                                     return false

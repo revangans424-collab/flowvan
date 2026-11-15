@@ -95,7 +95,6 @@ fun FullScreenCropOverlay(
     fun sendCropToMiniBrowser() {
         val cropped = getValidCrop() ?: return
         val (_, uri) = CropShareHelper.saveCropToCache(context, cropped)
-        CropShareHelper.copyCropUriToClipboard(context, uri)
         onAskMiniBrowserAi(cropped, uri)
     }
 
