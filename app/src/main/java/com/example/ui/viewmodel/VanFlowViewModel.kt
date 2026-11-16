@@ -348,6 +348,14 @@ class VanFlowViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { repository.setBubbleStyle(style) }
     }
 
+    fun setEdgeWidth(widthDp: Float) {
+        viewModelScope.launch { repository.setEdgeWidth(widthDp) }
+    }
+
+    fun setEdgeHeight(heightDp: Float) {
+        viewModelScope.launch { repository.setEdgeHeight(heightDp) }
+    }
+
     fun setBubbleDoubleTapAction(action: String) {
         viewModelScope.launch { repository.setBubbleDoubleTapAction(action) }
     }

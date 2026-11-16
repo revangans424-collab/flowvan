@@ -125,10 +125,12 @@ fun FloatingBubbleButton(
             .getOrDefault(CyanElectric)
     }
     if (settings.bubbleStyle == "EDGE_HANDLE") {
+        val edgeWidth = settings.edgeWidthDp.coerceIn(4f, 20f)
+        val edgeHeight = settings.edgeHeightDp.coerceIn(36f, 140f)
         Box(
             modifier = Modifier
-                .width(18.dp)
-                .height(settings.bubbleSizeDp.coerceIn(52f, 80f).dp)
+                .width(edgeWidth.dp)
+                .height(edgeHeight.dp)
                 .alpha(settings.bubbleOpacity)
                 .clip(RoundedCornerShape(50))
                 .background(
@@ -136,7 +138,7 @@ fun FloatingBubbleButton(
                         colors = listOf(accent, IndigoElectric)
                     )
                 )
-                .border(1.5.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(50))
+                .border(1.dp, Color.White.copy(alpha = 0.55f), RoundedCornerShape(50))
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragEnd = onDragEnd,
@@ -155,8 +157,8 @@ fun FloatingBubbleButton(
         ) {
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(26.dp)
+                    .width((edgeWidth * 0.35f).coerceIn(1.5f, 4f).dp)
+                    .height((edgeHeight * 0.42f).coerceIn(14f, 52f).dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color.White.copy(alpha = 0.9f))
             )

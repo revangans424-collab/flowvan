@@ -69,6 +69,8 @@ fun CustomizeScreen(
     onSnapToEdgeChange: (Boolean) -> Unit,
     onAccentHexChange: (String) -> Unit,
     onBubbleStyleChange: (String) -> Unit,
+    onEdgeWidthChange: (Float) -> Unit,
+    onEdgeHeightChange: (Float) -> Unit,
     onDoubleTapActionChange: (String) -> Unit,
     onLongPressActionChange: (String) -> Unit,
     onTogglePinnedApp: (String) -> Unit,
@@ -110,10 +112,15 @@ fun CustomizeScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(104.dp)
+                            .height(148.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(ObsidianBackground),
-                        contentAlignment = Alignment.Center
+                            .background(ObsidianBackground)
+                            .padding(horizontal = if (settings.bubbleStyle == "EDGE_HANDLE") 0.dp else 12.dp),
+                        contentAlignment = if (settings.bubbleStyle == "EDGE_HANDLE") {
+                            Alignment.CenterEnd
+                        } else {
+                            Alignment.Center
+                        }
                     ) {
                         FloatingBubbleButton(
                             settings = settings,
@@ -139,17 +146,44 @@ fun CustomizeScreen(
                         )
                     }
 
-                    Column {
-                        Text(
-                            text = "Ukuran: ${settings.bubbleSizeDp.roundToInt()} dp",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Slider(
-                            value = settings.bubbleSizeDp,
-                            onValueChange = onBubbleSizeChange,
-                            valueRange = 42f..76f,
-                            modifier = Modifier.testTag("bubble_size_slider")
-                        )
+                    if (settings.bubbleStyle == "EDGE_HANDLE") {
+                        Column {
+                            Text(
+                                text = "Lebar Edge Panel: ${settings.edgeWidthDp.roundToInt()} dp",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Slider(
+                                value = settings.edgeWidthDp,
+                                onValueChange = onEdgeWidthChange,
+                                valueRange = 4f..20f,
+                                modifier = Modifier.testTag("edge_width_slider")
+                            )
+                        }
+                        Column {
+                            Text(
+                                text = "Panjang Edge Panel: ${settings.edgeHeightDp.roundToInt()} dp",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Slider(
+                                value = settings.edgeHeightDp,
+                                onValueChange = onEdgeHeightChange,
+                                valueRange = 36f..140f,
+                                modifier = Modifier.testTag("edge_height_slider")
+                            )
+                        }
+                    } else {
+                        Column {
+                            Text(
+                                text = "Ukuran Bubble: ${settings.bubbleSizeDp.roundToInt()} dp",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            Slider(
+                                value = settings.bubbleSizeDp,
+                                onValueChange = onBubbleSizeChange,
+                                valueRange = 42f..76f,
+                                modifier = Modifier.testTag("bubble_size_slider")
+                            )
+                        }
                     }
 
                     Column {
@@ -343,7 +377,7 @@ fun CustomizeScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Instagram • Telegram • TikTok",
+                            text = "Web Portofolio • Saluran WA • Sosmed",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

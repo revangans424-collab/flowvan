@@ -29,6 +29,8 @@ data class OverlaySettings(
     val clickIntervalMs: Long = 350L,
     val darkTheme: Boolean = true,
     val bubbleStyle: String = "BUBBLE",
+    val edgeWidthDp: Float = 8f,
+    val edgeHeightDp: Float = 68f,
     val bubbleDoubleTapAction: String = "CROP_TO_AI",
     val bubbleLongPressAction: String = "HIDE_BUBBLE",
     val customBookmarks: List<BrowserBookmark> = emptyList()
@@ -47,6 +49,8 @@ class VanFlowPreferences(context: Context) {
         val CLICK_INTERVAL_MS = longPreferencesKey("click_interval_ms")
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val BUBBLE_STYLE = stringPreferencesKey("bubble_style")
+        val EDGE_WIDTH = floatPreferencesKey("edge_width_dp")
+        val EDGE_HEIGHT = floatPreferencesKey("edge_height_dp")
         val DOUBLE_TAP_ACTION = stringPreferencesKey("bubble_double_tap_action")
         val LONG_PRESS_ACTION = stringPreferencesKey("bubble_long_press_action")
         val CUSTOM_BOOKMARKS = stringPreferencesKey("custom_bookmarks_csv")
@@ -71,6 +75,8 @@ class VanFlowPreferences(context: Context) {
             clickIntervalMs = prefs[Keys.CLICK_INTERVAL_MS] ?: 350L,
             darkTheme = prefs[Keys.DARK_THEME] ?: true,
             bubbleStyle = prefs[Keys.BUBBLE_STYLE] ?: "BUBBLE",
+            edgeWidthDp = prefs[Keys.EDGE_WIDTH] ?: 8f,
+            edgeHeightDp = prefs[Keys.EDGE_HEIGHT] ?: 68f,
             bubbleDoubleTapAction = prefs[Keys.DOUBLE_TAP_ACTION] ?: "CROP_TO_AI",
             bubbleLongPressAction = prefs[Keys.LONG_PRESS_ACTION] ?: "HIDE_BUBBLE",
             customBookmarks = parsedBookmarks
@@ -123,6 +129,14 @@ class VanFlowPreferences(context: Context) {
 
     suspend fun updateBubbleStyle(style: String) {
         dataStore.edit { it[Keys.BUBBLE_STYLE] = style }
+    }
+
+    suspend fun updateEdgeWidth(widthDp: Float) {
+        dataStore.edit { it[Keys.EDGE_WIDTH] = widthDp.coerceIn(4f, 20f) }
+    }
+
+    suspend fun updateEdgeHeight(heightDp: Float) {
+        dataStore.edit { it[Keys.EDGE_HEIGHT] = heightDp.coerceIn(36f, 140f) }
     }
 
     suspend fun updateBubbleDoubleTapAction(action: String) {

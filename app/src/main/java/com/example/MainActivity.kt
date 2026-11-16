@@ -275,6 +275,8 @@ private fun VanFlowAppRoot(
                             onSnapToEdgeChange = viewModel::setSnapToEdge,
                             onAccentHexChange = viewModel::setAccentHex,
                             onBubbleStyleChange = viewModel::setBubbleStyle,
+                            onEdgeWidthChange = viewModel::setEdgeWidth,
+                            onEdgeHeightChange = viewModel::setEdgeHeight,
                             onDoubleTapActionChange = viewModel::setBubbleDoubleTapAction,
                             onLongPressActionChange = viewModel::setBubbleLongPressAction,
                             onTogglePinnedApp = viewModel::togglePinnedPackage,

@@ -35,6 +35,8 @@ class ExampleRobolectricTest {
   fun `overlay settings expose expected R Space defaults`() {
     val defaults = OverlaySettings()
     assertEquals("BUBBLE", defaults.bubbleStyle)
+    assertEquals(8f, defaults.edgeWidthDp)
+    assertEquals(68f, defaults.edgeHeightDp)
     assertEquals("CROP_TO_AI", defaults.bubbleDoubleTapAction)
     assertEquals("HIDE_BUBBLE", defaults.bubbleLongPressAction)
     assertTrue(defaults.customBookmarks.isEmpty())

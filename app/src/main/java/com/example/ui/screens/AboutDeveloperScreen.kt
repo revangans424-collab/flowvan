@@ -28,6 +28,8 @@ import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Card
@@ -74,6 +76,22 @@ fun AboutDeveloperScreen() {
 
     val socialLinks = listOf(
         DeveloperSocialLink(
+            platform = "Web Portofolio",
+            handle = "lowvanss.my.id",
+            url = "https://lowvanss.my.id",
+            accent = CyanElectric,
+            icon = Icons.Rounded.Language,
+            tag = "dev_portfolio_card"
+        ),
+        DeveloperSocialLink(
+            platform = "Saluran WhatsApp",
+            handle = "WhatsApp Channel • R Space",
+            url = "https://whatsapp.com/channel/0029VbDWnwM7j6fyveQOUp3Y",
+            accent = EmeraldMint,
+            icon = Icons.Rounded.Forum,
+            tag = "dev_whatsapp_channel_card"
+        ),
+        DeveloperSocialLink(
             platform = "Instagram",
             handle = "@lowvanss",
             url = "https://www.instagram.com/lowvanss?xtok=ZDZlMDdjOW5mMDJ1",
@@ -115,10 +133,12 @@ fun AboutDeveloperScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Facebook-style Outer Space Cover Banner + Overlapping Circular Profile Photo
         item {
+            val cardBg = MaterialTheme.colorScheme.surfaceVariant
             Card(
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                colors = CardDefaults.cardColors(containerColor = cardBg),
                 modifier = Modifier
                     .fillMaxWidth()
                     .border(
@@ -127,82 +147,107 @@ fun AboutDeveloperScreen() {
                         RoundedCornerShape(24.dp)
                     )
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color(0xFF0A192F),
-                                    MaterialTheme.colorScheme.surfaceVariant
-                                )
-                            )
-                        )
-                        .padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // Outer Space Cover Banner (Top)
                     Box(
                         modifier = Modifier
-                            .size(126.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(listOf(CyanElectric, IndigoElectric))
-                            )
-                            .padding(3.dp)
+                            .fillMaxWidth()
+                            .height(172.dp)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.img_developer_profile),
-                            contentDescription = "Foto profil developer Rizki Revandita Pratama",
+                            painter = painterResource(id = R.drawable.img_developer_space_cover),
+                            contentDescription = "Background luar angkasa profil developer",
                             contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Transparent,
+                                            cardBg.copy(alpha = 0.35f),
+                                            cardBg.copy(alpha = 0.85f)
+                                        )
+                                    )
+                                )
                         )
                     }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    // Overlapping Circular Profile Picture + Info
+                    Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(CyanElectric.copy(alpha = 0.16f))
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .fillMaxWidth()
+                            .padding(top = 104.dp, start = 20.dp, end = 20.dp, bottom = 22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Verified,
-                            contentDescription = null,
-                            tint = CyanElectric,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(132.dp)
+                                .clip(CircleShape)
+                                .background(cardBg)
+                                .padding(4.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(listOf(CyanElectric, IndigoElectric))
+                                )
+                                .padding(3.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_developer_profile),
+                                contentDescription = "Foto profil developer Rizki Revandita Pratama",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(CyanElectric.copy(alpha = 0.16f))
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Verified,
+                                contentDescription = null,
+                                tint = CyanElectric,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "DEVELOPER R SPACE",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = CyanElectric,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
                         Text(
-                            text = "DEVELOPER R SPACE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = CyanElectric,
-                            fontWeight = FontWeight.Bold
+                            text = "RIZKI REVANDITA PRATAMA",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Text(
+                            text = "Membangun R Space sebagai asisten mengambang serbaguna—mulai dari Mini Browser AI, Crop Layar instan, terjemahan, hingga alat produktivitas gratis tanpa iklan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center
                         )
                     }
-
-                    Text(
-                        text = "RIZKI REVANDITA PRATAMA",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Text(
-                        text = "Membangun R Space sebagai asisten mengambang serbaguna—mulai dari Mini Browser AI, Crop Layar instan, terjemahan, hingga alat produktivitas gratis tanpa iklan.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
                 }
             }
         }
 
         item {
             Text(
-                text = "Hubungi & Ikuti Developer",
+                text = "Portofolio, Saluran & Sosial Media",
                 style = MaterialTheme.typography.titleMedium
             )
         }
@@ -305,7 +350,7 @@ fun AboutDeveloperScreen() {
                             color = Color.White
                         )
                         Text(
-                            text = "Terima kasih sudah menggunakan R Space. Ikuti Instagram, Telegram, atau TikTok untuk info update fitur terbaru.",
+                            text = "Terima kasih sudah menggunakan R Space. Kunjungi portofolio & gabung Saluran WhatsApp untuk info update terbaru.",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF94A3B8)
                         )
