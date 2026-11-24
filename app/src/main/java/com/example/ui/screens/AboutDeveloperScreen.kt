@@ -6,7 +6,6 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,8 +31,6 @@ import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,8 +55,11 @@ import com.example.system.DeviceControlHelper
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.IndigoElectric
-import com.example.ui.theme.ObsidianBackground
+import com.example.ui.theme.LiquidGlassCard
+import com.example.ui.theme.LiquidGlassSquircleIcon
+import com.example.ui.theme.MidnightBlack
 import com.example.ui.theme.RoseCoral
+import com.example.ui.theme.liquidGlassSurface
 
 private data class DeveloperSocialLink(
     val platform: String,
@@ -133,66 +133,55 @@ fun AboutDeveloperScreen() {
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Facebook-style Outer Space Cover Banner + Overlapping Circular Profile Photo
+        // Full-bleed Outer Space Cover Banner + Profile Photo & Developer Info
         item {
-            val cardBg = MaterialTheme.colorScheme.surfaceVariant
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = cardBg),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                        RoundedCornerShape(24.dp)
-                    )
+            LiquidGlassCard(
+                cornerRadius = 28.dp,
+                accentGlow = CyanElectric,
+                contentPadding = PaddingValues(0.dp)
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    // Outer Space Cover Banner (Top)
+                    // Full-card Outer Space Background (fills top to bottom)
+                    Image(
+                        painter = painterResource(id = R.drawable.img_developer_space_cover),
+                        contentDescription = "Background luar angkasa profil developer",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.matchParentSize()
+                    )
+                    // Gentle bottom scrim so space art stays visible full-bleed & text stays crisp
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(172.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.img_developer_space_cover),
-                            contentDescription = "Background luar angkasa profil developer",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Transparent,
-                                            cardBg.copy(alpha = 0.35f),
-                                            cardBg.copy(alpha = 0.85f)
-                                        )
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color.Transparent,
+                                        0.38f to MidnightBlack.copy(alpha = 0.22f),
+                                        0.72f to MidnightBlack.copy(alpha = 0.62f),
+                                        1.0f to MidnightBlack.copy(alpha = 0.82f)
                                     )
                                 )
-                        )
-                    }
+                            )
+                    )
 
-                    // Overlapping Circular Profile Picture + Info
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 104.dp, start = 20.dp, end = 20.dp, bottom = 22.dp),
+                            .padding(horizontal = 20.dp, vertical = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(132.dp)
+                                .size(134.dp)
                                 .clip(CircleShape)
-                                .background(cardBg)
+                                .background(MidnightBlack.copy(alpha = 0.65f))
                                 .padding(4.dp)
                                 .clip(CircleShape)
                                 .background(
                                     Brush.linearGradient(listOf(CyanElectric, IndigoElectric))
                                 )
+                                .border(1.5.dp, Color.White.copy(alpha = 0.75f), CircleShape)
                                 .padding(3.dp)
                         ) {
                             Image(
@@ -205,11 +194,16 @@ fun AboutDeveloperScreen() {
                             )
                         }
 
+                        Spacer(Modifier.height(4.dp))
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(CyanElectric.copy(alpha = 0.16f))
+                                .liquidGlassSurface(
+                                    shape = RoundedCornerShape(50),
+                                    tintColor = Color(0x66060913),
+                                    accentGlow = CyanElectric
+                                )
                                 .padding(horizontal = 12.dp, vertical = 5.dp)
                         ) {
                             Icon(
@@ -231,13 +225,14 @@ fun AboutDeveloperScreen() {
                             text = "RIZKI REVANDITA PRATAMA",
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            color = Color.White,
                             textAlign = TextAlign.Center
                         )
 
                         Text(
                             text = "Membangun R Space sebagai asisten mengambang serbaguna—mulai dari Mini Browser AI, Crop Layar instan, terjemahan, hingga alat produktivitas gratis tanpa iklan.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Color.White.copy(alpha = 0.80f),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -254,35 +249,27 @@ fun AboutDeveloperScreen() {
 
         items(socialLinks.size) { idx ->
             val social = socialLinks[idx]
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            LiquidGlassCard(
+                cornerRadius = 22.dp,
+                accentGlow = social.accent,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                onClick = { openUrl(social.url) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag(social.tag)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable { openUrl(social.url) }
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(social.accent.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = social.icon,
-                            contentDescription = social.platform,
-                            tint = social.accent,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    LiquidGlassSquircleIcon(
+                        icon = social.icon,
+                        contentDescription = social.platform,
+                        accent = social.accent,
+                        size = 44.dp,
+                        iconSize = 22.dp,
+                        cornerRadius = 15.dp
+                    )
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -321,38 +308,33 @@ fun AboutDeveloperScreen() {
         }
 
         item {
-            Card(
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = ObsidianBackground.copy(alpha = 0.7f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                        RoundedCornerShape(18.dp)
-                    )
+            LiquidGlassCard(
+                cornerRadius = 22.dp,
+                accentGlow = EmeraldMint,
+                contentPadding = PaddingValues(16.dp),
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                    LiquidGlassSquircleIcon(
+                        icon = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
-                        tint = EmeraldMint,
-                        modifier = Modifier.size(22.dp)
+                        accent = EmeraldMint,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                        cornerRadius = 13.dp
                     )
                     Column {
                         Text(
                             text = "R Space • v1.0",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = Color.White
+                            style = MaterialTheme.typography.titleSmall
                         )
                         Text(
                             text = "Terima kasih sudah menggunakan R Space. Kunjungi portofolio & gabung Saluran WhatsApp untuk info update terbaru.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF94A3B8)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

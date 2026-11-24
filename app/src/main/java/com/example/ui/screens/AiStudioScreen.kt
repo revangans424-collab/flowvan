@@ -7,6 +7,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,19 +37,11 @@ import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,10 +52,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.ai.AiChatMessage
 import com.example.capture.ScreenCaptureCoordinator
@@ -75,7 +72,14 @@ import com.example.system.PermissionHelper
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.IndigoElectric
+import com.example.ui.theme.LiquidGlassButton
+import com.example.ui.theme.LiquidGlassCard
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassSquircleIcon
+import com.example.ui.theme.MidnightBlack
 import com.example.ui.theme.RoseCoral
+import com.example.ui.theme.liquidGlassSurface
+import com.example.ui.theme.liquidGlassTextFieldColors
 import com.example.ui.viewmodel.AiChatUiState
 import com.example.ui.viewmodel.TranslateUiState
 
@@ -101,23 +105,32 @@ fun AiStudioScreen(
     var selectedTab by remember(initialSubTab) { mutableIntStateOf(initialSubTab.coerceIn(0, 1)) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(
-            selectedTabIndex = selectedTab,
-            containerColor = MaterialTheme.colorScheme.surface
+        // Frosted Glass Segmented Switcher
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .liquidGlassSurface(shape = RoundedCornerShape(50))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Tab(
+            GlassSegmentTab(
                 selected = selectedTab == 0,
-                onClick = { selectedTab = 0 },
-                modifier = Modifier.testTag("ai_tab_chat"),
-                text = { Text("Ask AI (Gemini)") },
-                icon = { Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(18.dp)) }
+                label = "Ask AI (Gemini)",
+                icon = Icons.Rounded.AutoAwesome,
+                accent = CyanElectric,
+                tag = "ai_tab_chat",
+                modifier = Modifier.weight(1f),
+                onClick = { selectedTab = 0 }
             )
-            Tab(
+            GlassSegmentTab(
                 selected = selectedTab == 1,
-                onClick = { selectedTab = 1 },
-                modifier = Modifier.testTag("ai_tab_translate"),
-                text = { Text("Screen & Translate") },
-                icon = { Icon(Icons.Rounded.Translate, null, modifier = Modifier.size(18.dp)) }
+                label = "Screen & Translate",
+                icon = Icons.Rounded.Translate,
+                accent = EmeraldMint,
+                tag = "ai_tab_translate",
+                modifier = Modifier.weight(1f),
+                onClick = { selectedTab = 1 }
             )
         }
 
@@ -178,6 +191,52 @@ fun AiStudioScreen(
 }
 
 @Composable
+private fun GlassSegmentTab(
+    selected: Boolean,
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    tag: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .clip(shape)
+            .then(
+                if (selected) {
+                    Modifier.liquidGlassSurface(
+                        shape = shape,
+                        tintColor = accent.copy(alpha = 0.22f),
+                        accentGlow = accent
+                    )
+                } else Modifier
+            )
+            .clickable(onClick = onClick)
+            .testTag(tag)
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
 private fun AskAiTabContent(
     messages: List<AiChatMessage>,
     aiState: AiChatUiState,
@@ -208,37 +267,46 @@ private fun AskAiTabContent(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedButton(
+            LiquidGlassButton(
                 onClick = onLaunchCropToAi,
+                outlined = true,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("crop_to_ai_button")
             ) {
-                Icon(Icons.Rounded.Crop, null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Crop, null, tint = CyanElectric, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (overlayGranted) "Crop Screen" else "Enable Overlay")
+                Text(if (overlayGranted) "Crop Screen" else "Enable Overlay", style = MaterialTheme.typography.labelMedium)
             }
-            OutlinedButton(
+            LiquidGlassButton(
                 onClick = {
                     photoPicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 },
+                outlined = true,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("pick_ai_image_button")
             ) {
-                Icon(Icons.Rounded.Image, null, modifier = Modifier.size(16.dp))
+                Icon(Icons.Rounded.Image, null, tint = IndigoElectric, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Pick Photo")
+                Text("Pick Photo", style = MaterialTheme.typography.labelMedium)
             }
             if (messages.isNotEmpty()) {
-                IconButton(onClick = onClearChat) {
-                    Icon(Icons.Rounded.DeleteSweep, "Clear chat", tint = RoseCoral)
+                IconButton(
+                    onClick = onClearChat,
+                    modifier = Modifier
+                        .size(44.dp)
+                        .liquidGlassSurface(shape = CircleShape, tintColor = RoseCoral.copy(alpha = 0.16f))
+                ) {
+                    Icon(Icons.Rounded.DeleteSweep, "Clear chat", tint = RoseCoral, modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -252,30 +320,29 @@ private fun AskAiTabContent(
         ) {
             if (messages.isEmpty() && aiState is AiChatUiState.Idle) {
                 item {
-                    Card(
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                    LiquidGlassCard(
+                        cornerRadius = 24.dp,
+                        accentGlow = CyanElectric,
+                        contentPadding = PaddingValues(18.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = CyanElectric,
-                                modifier = Modifier.size(28.dp)
-                            )
-                            Text(
-                                text = "Ask AI Anything",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = "Powered by Gemini 3.8 Flash. Ask questions, attach a screenshot or photo, or use Crop Screen to analyze content from any app.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        LiquidGlassSquircleIcon(
+                            icon = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            accent = CyanElectric,
+                            size = 46.dp,
+                            iconSize = 24.dp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Ask AI Anything",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Powered by Gemini 3.8 Flash. Ask questions, attach a screenshot or photo, or use Crop Screen to analyze content from any app.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -285,56 +352,50 @@ private fun AskAiTabContent(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = if (msg.isUser) Alignment.CenterEnd else Alignment.CenterStart
                 ) {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (msg.isUser) {
-                                MaterialTheme.colorScheme.primaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            }
-                        )
+                    LiquidGlassCard(
+                        cornerRadius = 20.dp,
+                        tintColor = if (msg.isUser) CyanElectric.copy(alpha = 0.20f) else null,
+                        accentGlow = if (msg.isUser) CyanElectric else IndigoElectric,
+                        contentPadding = PaddingValues(14.dp)
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            if (msg.hasImage) {
-                                Text(
-                                    text = "[Image attached]",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = IndigoElectric
-                                )
-                                Spacer(Modifier.height(4.dp))
-                            }
+                        if (msg.hasImage) {
                             Text(
-                                text = msg.text,
-                                style = MaterialTheme.typography.bodyMedium
+                                text = "[Image attached]",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = IndigoElectric
                             )
-                            if (!msg.isUser) {
-                                Spacer(Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
-                                                DeviceControlHelper.copyToClipboard(context, "AI Answer", msg.text)
-                                            }
-                                            .padding(4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Rounded.ContentCopy, "Copy", tint = CyanElectric, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Copy", style = MaterialTheme.typography.labelSmall, color = CyanElectric)
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable { onSaveAiNote(msg.text) }
-                                            .padding(4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Rounded.BookmarkAdd, "Save Note", tint = EmeraldMint, modifier = Modifier.size(14.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Save Note", style = MaterialTheme.typography.labelSmall, color = EmeraldMint)
-                                    }
+                            Spacer(Modifier.height(4.dp))
+                        }
+                        Text(
+                            text = msg.text,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        if (!msg.isUser) {
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(
+                                    modifier = Modifier
+                                        .liquidGlassSurface(shape = RoundedCornerShape(50), tintColor = CyanElectric.copy(alpha = 0.14f))
+                                        .clickable {
+                                            DeviceControlHelper.copyToClipboard(context, "AI Answer", msg.text)
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.ContentCopy, "Copy", tint = CyanElectric, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Copy", style = MaterialTheme.typography.labelSmall, color = CyanElectric)
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .liquidGlassSurface(shape = RoundedCornerShape(50), tintColor = EmeraldMint.copy(alpha = 0.14f))
+                                        .clickable { onSaveAiNote(msg.text) }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.BookmarkAdd, "Save Note", tint = EmeraldMint, modifier = Modifier.size(13.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Save Note", style = MaterialTheme.typography.labelSmall, color = EmeraldMint)
                                 }
                             }
                         }
@@ -345,15 +406,8 @@ private fun AskAiTabContent(
             when (aiState) {
                 is AiChatUiState.Streaming -> {
                     item {
-                        Card(
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                        ) {
-                            Text(
-                                text = aiState.partialText,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(12.dp)
-                            )
+                        LiquidGlassCard(cornerRadius = 20.dp, accentGlow = CyanElectric, contentPadding = PaddingValues(14.dp)) {
+                            Text(text = aiState.partialText, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -361,7 +415,7 @@ private fun AskAiTabContent(
                 is AiChatUiState.Loading -> {
                     item {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = CyanElectric)
                             Spacer(Modifier.width(8.dp))
                             Text("Generating with Gemini...", style = MaterialTheme.typography.bodySmall)
                         }
@@ -370,16 +424,13 @@ private fun AskAiTabContent(
 
                 is AiChatUiState.Error -> {
                     item {
-                        Card(
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = RoseCoral.copy(alpha = 0.16f))
+                        LiquidGlassCard(
+                            cornerRadius = 18.dp,
+                            tintColor = RoseCoral.copy(alpha = 0.18f),
+                            accentGlow = RoseCoral,
+                            contentPadding = PaddingValues(12.dp)
                         ) {
-                            Text(
-                                text = aiState.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = RoseCoral,
-                                modifier = Modifier.padding(12.dp)
-                            )
+                            Text(text = aiState.message, style = MaterialTheme.typography.bodySmall, color = RoseCoral)
                         }
                     }
                 }
@@ -393,10 +444,10 @@ private fun AskAiTabContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(quickPrompts) { chipText ->
-                FilterChip(
+                LiquidGlassChip(
                     selected = false,
                     onClick = { input = chipText },
-                    label = { Text(chipText, style = MaterialTheme.typography.labelSmall) }
+                    label = chipText
                 )
             }
         }
@@ -406,14 +457,16 @@ private fun AskAiTabContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 8.dp),
+                        .padding(bottom = 8.dp)
+                        .liquidGlassSurface(shape = RoundedCornerShape(16.dp), accentGlow = EmeraldMint)
+                        .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
                         bitmap = attachedBitmap.asImageBitmap(),
                         contentDescription = "Attached image",
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(44.dp)
                             .clip(RoundedCornerShape(10.dp)),
                         contentScale = ContentScale.Crop
                     )
@@ -437,6 +490,8 @@ private fun AskAiTabContent(
                     value = input,
                     onValueChange = { input = it },
                     placeholder = { Text("Ask R Space AI anything...") },
+                    shape = RoundedCornerShape(22.dp),
+                    colors = liquidGlassTextFieldColors(),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("ai_prompt_input"),
@@ -453,13 +508,14 @@ private fun AskAiTabContent(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(Brush.linearGradient(listOf(CyanElectric, IndigoElectric)))
+                        .border(1.dp, Color.White.copy(alpha = 0.45f), CircleShape)
                         .testTag("ai_send_button")
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.Send,
                         contentDescription = "Send prompt",
-                        tint = MaterialTheme.colorScheme.onPrimary
+                        tint = MidnightBlack
                     )
                 }
             }
@@ -495,13 +551,14 @@ private fun TranslateTabContent(
     ) {
         item {
             Text("Target Language", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(languages) { lang ->
-                    FilterChip(
+                    LiquidGlassChip(
                         selected = defaultLanguage == lang,
                         onClick = { onChangeTargetLanguage(lang) },
-                        label = { Text(lang) }
+                        label = lang,
+                        accent = EmeraldMint
                     )
                 }
             }
@@ -509,25 +566,27 @@ private fun TranslateTabContent(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
+                LiquidGlassButton(
                     onClick = { onLaunchScreenTranslate(false) },
+                    accent = EmeraldMint,
                     modifier = Modifier
                         .weight(1f)
-                        .testTag("launch_screen_translate_button"),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = EmeraldMint,
-                        contentColor = MaterialTheme.colorScheme.onTertiary
-                    )
+                        .testTag("launch_screen_translate_button")
                 ) {
-                    Icon(Icons.Rounded.Crop, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Crop, null, tint = MidnightBlack, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(if (overlayGranted) "Crop Screen" else "Overlay Perms")
+                    Text(
+                        if (overlayGranted) "Crop Screen" else "Overlay Perms",
+                        color = MidnightBlack,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-                OutlinedButton(
+                LiquidGlassButton(
                     onClick = { onLaunchScreenTranslate(true) },
+                    outlined = true,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.Subtitles, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Subtitles, null, tint = EmeraldMint, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Subtitle Bar")
                 }
@@ -535,40 +594,46 @@ private fun TranslateTabContent(
         }
 
         item {
-            OutlinedTextField(
-                value = textInput,
-                onValueChange = { textInput = it },
-                label = { Text("Paste text, manga dialogue, or article") },
-                minLines = 3,
-                maxLines = 5,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("translate_text_input")
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = { onTranslateText(textInput, defaultLanguage) },
+            LiquidGlassCard(cornerRadius = 22.dp, accentGlow = EmeraldMint, contentPadding = PaddingValues(14.dp)) {
+                OutlinedTextField(
+                    value = textInput,
+                    onValueChange = { textInput = it },
+                    label = { Text("Paste text, manga dialogue, or article") },
+                    shape = RoundedCornerShape(18.dp),
+                    colors = liquidGlassTextFieldColors(),
+                    minLines = 3,
+                    maxLines = 5,
                     modifier = Modifier
-                        .weight(1f)
-                        .testTag("translate_submit_button")
-                ) {
-                    Icon(Icons.Rounded.Translate, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Translate Text")
-                }
-                OutlinedButton(
-                    onClick = {
-                        subtitleMode = false
-                        imagePicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(Icons.Rounded.Image, null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("From Photo")
+                        .fillMaxWidth()
+                        .testTag("translate_text_input")
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LiquidGlassButton(
+                        onClick = { onTranslateText(textInput, defaultLanguage) },
+                        accent = CyanElectric,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("translate_submit_button")
+                    ) {
+                        Icon(Icons.Rounded.Translate, null, tint = MidnightBlack, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Translate Text", color = MidnightBlack, fontWeight = FontWeight.Bold)
+                    }
+                    LiquidGlassButton(
+                        onClick = {
+                            subtitleMode = false
+                            imagePicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        outlined = true,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Image, null, tint = CyanElectric, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("From Photo")
+                    }
                 }
             }
         }
@@ -578,7 +643,7 @@ private fun TranslateTabContent(
             TranslateUiState.Loading -> {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = EmeraldMint)
                         Spacer(Modifier.width(10.dp))
                         Text("Translating into $defaultLanguage...")
                     }
@@ -587,15 +652,13 @@ private fun TranslateTabContent(
 
             is TranslateUiState.Error -> {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = RoseCoral.copy(alpha = 0.16f)),
-                        shape = RoundedCornerShape(14.dp)
+                    LiquidGlassCard(
+                        cornerRadius = 18.dp,
+                        tintColor = RoseCoral.copy(alpha = 0.18f),
+                        accentGlow = RoseCoral,
+                        contentPadding = PaddingValues(14.dp)
                     ) {
-                        Text(
-                            text = translateState.message,
-                            color = RoseCoral,
-                            modifier = Modifier.padding(14.dp)
-                        )
+                        Text(text = translateState.message, color = RoseCoral)
                     }
                 }
             }
@@ -603,62 +666,48 @@ private fun TranslateTabContent(
             is TranslateUiState.Success -> {
                 val res = translateState.result
                 item {
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    LiquidGlassCard(cornerRadius = 22.dp, accentGlow = EmeraldMint, contentPadding = PaddingValues(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "${res.detectedLanguage} → $defaultLanguage",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = EmeraldMint
-                                )
-                                IconButton(
-                                    onClick = {
-                                        DeviceControlHelper.copyToClipboard(
-                                            context,
-                                            "Translation",
-                                            res.translatedText
-                                        )
-                                    }
-                                ) {
-                                    Icon(Icons.Rounded.ContentCopy, "Copy translation", tint = CyanElectric)
-                                }
-                            }
                             Text(
-                                text = res.translatedText,
-                                style = MaterialTheme.typography.bodyLarge
+                                text = "${res.detectedLanguage} → $defaultLanguage",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = EmeraldMint
                             )
+                            IconButton(
+                                onClick = {
+                                    DeviceControlHelper.copyToClipboard(
+                                        context,
+                                        "Translation",
+                                        res.translatedText
+                                    )
+                                }
+                            ) {
+                                Icon(Icons.Rounded.ContentCopy, "Copy translation", tint = CyanElectric)
+                            }
                         }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = res.translatedText,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
                     }
                 }
                 items(res.segments) { seg ->
-                    Card(
-                        shape = RoundedCornerShape(14.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                    LiquidGlassCard(cornerRadius = 18.dp, contentPadding = PaddingValues(12.dp)) {
+                        Text(
+                            text = seg.source,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(
-                                text = seg.source,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = seg.translation,
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = seg.translation,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
                     }
                 }
             }

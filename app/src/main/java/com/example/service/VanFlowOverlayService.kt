@@ -266,12 +266,20 @@ class VanFlowOverlayService : Service() {
 
         bubbleView?.visibility = if (isFullScreen || OverlayBridge.isCapturingScreen.value) View.GONE else View.VISIBLE
 
-        val flags = when {
+        val blurBehind = !isFullScreen && mode != FloatingToolMode.AUTO_CLICKER &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+        val baseFlags = when {
             isFullScreen -> WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             needsKeyboard -> WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
             else -> WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        val flags = if (blurBehind) {
+            baseFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        } else {
+            baseFlags
         }
 
         val params = WindowManager.LayoutParams(
@@ -282,6 +290,9 @@ class VanFlowOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = if (isFullScreen) Gravity.TOP or Gravity.START else Gravity.CENTER
+            if (blurBehind && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                blurBehindRadius = 36
+            }
             if (isFullScreen && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode =
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -404,7 +415,15 @@ class VanFlowOverlayService : Service() {
                                 params.flags = if (minimized) {
                                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                                 } else {
-                                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                    val expandedFlags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                        expandedFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                                    } else {
+                                        expandedFlags
+                                    }
+                                }
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    params.blurBehindRadius = if (minimized) 0 else 36
                                 }
                                 runCatching { windowManager.updateViewLayout(this@apply, params) }
                             },

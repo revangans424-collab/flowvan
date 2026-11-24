@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
@@ -45,18 +43,13 @@ import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Verified
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -81,7 +74,13 @@ import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.IndigoElectric
+import com.example.ui.theme.LiquidGlassButton
+import com.example.ui.theme.LiquidGlassCard
+import com.example.ui.theme.LiquidGlassSquircleIcon
+import com.example.ui.theme.LiquidGlassSwitch
+import com.example.ui.theme.MidnightBlack
 import com.example.ui.theme.RoseCoral
+import com.example.ui.theme.liquidGlassSurface
 
 private data class ToolTile(
     val id: String,
@@ -267,40 +266,33 @@ fun CockpitScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Hero Banner + Master Floating Bubble Control
+        // Liquid Glass Hero Banner + iOS Pill Switch
         item {
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
-                        RoundedCornerShape(24.dp)
-                    )
+            LiquidGlassCard(
+                cornerRadius = 28.dp,
+                accentGlow = CyanElectric,
+                contentPadding = PaddingValues(0.dp)
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Image(
                         painter = painterResource(id = R.drawable.img_vanflow_hero),
                         contentDescription = "R Space command cockpit background",
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(210.dp),
+                            .matchParentSize()
+                            .alpha(0.32f),
                         contentScale = ContentScale.Crop
                     )
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(210.dp)
+                            .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color(0xCC070B14),
-                                        Color(0xE60F172A)
+                                        Color(0x55060913),
+                                        Color(0xAA060913)
                                     )
                                 )
                             )
@@ -308,8 +300,8 @@ fun CockpitScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -319,9 +311,12 @@ fun CockpitScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(EmeraldMint.copy(alpha = 0.16f))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .liquidGlassSurface(
+                                        shape = RoundedCornerShape(50),
+                                        tintColor = EmeraldMint.copy(alpha = 0.16f),
+                                        accentGlow = EmeraldMint
+                                    )
+                                    .padding(horizontal = 11.dp, vertical = 5.dp)
                             ) {
                                 Icon(
                                     Icons.Rounded.Verified,
@@ -336,14 +331,31 @@ fun CockpitScreen(
                                     color = EmeraldMint
                                 )
                             }
-                            Text(
-                                text = if (isOverlayRunning) "ACTIVE" else "STANDBY",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isOverlayRunning) CyanElectric else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .liquidGlassSurface(
+                                        shape = RoundedCornerShape(50),
+                                        tintColor = if (isOverlayRunning) CyanElectric.copy(alpha = 0.18f) else Color(0x16FFFFFF)
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isOverlayRunning) EmeraldMint else Color.White.copy(alpha = 0.45f))
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (isOverlayRunning) "ACTIVE" else "STANDBY",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isOverlayRunning) CyanElectric else Color.White.copy(alpha = 0.7f)
+                                )
+                            }
                         }
 
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 text = "R Space",
                                 style = MaterialTheme.typography.displaySmall,
@@ -352,16 +364,19 @@ fun CockpitScreen(
                             Text(
                                 text = "Floating AI, Screen Translate, Assistive Touch & Automation",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFCBD5E1)
+                                color = Color.White.copy(alpha = 0.68f)
                             )
                         }
 
+                        // Frosted Glass Toggle Panel
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Color(0x991E293B))
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                .liquidGlassSurface(
+                                    shape = RoundedCornerShape(20.dp),
+                                    tintColor = Color(0x1EFFFFFF)
+                                )
+                                .padding(horizontal = 16.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -375,10 +390,10 @@ fun CockpitScreen(
                                     text = if (isOverlayRunning) "Bubble is floating over apps"
                                     else "Tap switch to launch overlay",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFF94A3B8)
+                                    color = Color.White.copy(alpha = 0.65f)
                                 )
                             }
-                            Switch(
+                            LiquidGlassSwitch(
                                 checked = isOverlayRunning,
                                 onCheckedChange = { wantOn ->
                                     if (wantOn) {
@@ -393,11 +408,7 @@ fun CockpitScreen(
                                         VanFlowOverlayService.stop(context)
                                     }
                                 },
-                                modifier = Modifier.testTag("master_bubble_switch"),
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color(0xFF070B14),
-                                    checkedTrackColor = CyanElectric
-                                )
+                                modifier = Modifier.testTag("master_bubble_switch")
                             )
                         }
                     }
@@ -407,7 +418,7 @@ fun CockpitScreen(
 
         // System Permissions Strip
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "System Permissions",
                     style = MaterialTheme.typography.titleMedium
@@ -475,7 +486,13 @@ fun CockpitScreen(
                 Text(
                     text = "12 Pro Tools Free",
                     style = MaterialTheme.typography.labelSmall,
-                    color = CyanElectric
+                    color = CyanElectric,
+                    modifier = Modifier
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(50),
+                            tintColor = CyanElectric.copy(alpha = 0.14f)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
@@ -486,48 +503,38 @@ fun CockpitScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 pair.forEach { tile ->
-                    Card(
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    LiquidGlassCard(
+                        cornerRadius = 22.dp,
+                        accentGlow = tile.accent,
+                        contentPadding = PaddingValues(15.dp),
+                        onClick = tile.onClick,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("tool_tile_${tile.id}")
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable(onClick = tile.onClick)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(tile.accent.copy(alpha = 0.16f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = tile.icon,
-                                    contentDescription = tile.title,
-                                    tint = tile.accent,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                            Column {
-                                Text(
-                                    text = tile.title,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = tile.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                        LiquidGlassSquircleIcon(
+                            icon = tile.icon,
+                            contentDescription = tile.title,
+                            accent = tile.accent,
+                            size = 44.dp,
+                            iconSize = 22.dp,
+                            cornerRadius = 15.dp
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = tile.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = tile.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -535,24 +542,26 @@ fun CockpitScreen(
         }
 
         item {
-            Button(
+            LiquidGlassButton(
                 onClick = { ensureOverlayAndLaunch(mode = FloatingToolMode.MENU) },
+                accent = CyanElectric,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("open_floating_hub_button"),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                shape = RoundedCornerShape(16.dp)
+                    .height(54.dp)
+                    .testTag("open_floating_hub_button")
             ) {
-                Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(20.dp))
+                Icon(
+                    Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    tint = MidnightBlack,
+                    modifier = Modifier.size(20.dp)
+                )
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "Open Floating Command Menu",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MidnightBlack
                 )
             }
         }
@@ -568,44 +577,47 @@ private fun PermissionCard(
     onClick: () -> Unit
 ) {
     val accent = if (granted) EmeraldMint else AmberGold
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    LiquidGlassCard(
+        cornerRadius = 20.dp,
+        accentGlow = accent,
+        contentPadding = PaddingValues(14.dp),
+        onClick = onClick,
         modifier = Modifier
-            .width(136.dp)
+            .width(142.dp)
             .testTag(tag)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(icon, title, tint = accent, modifier = Modifier.size(20.dp))
-                if (granted) {
-                    Icon(
-                        Icons.Rounded.CheckCircle,
-                        "Granted",
-                        tint = EmeraldMint,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
+            LiquidGlassSquircleIcon(
+                icon = icon,
+                contentDescription = title,
+                accent = accent,
+                size = 36.dp,
+                iconSize = 18.dp,
+                cornerRadius = 12.dp
+            )
+            if (granted) {
+                Icon(
+                    Icons.Rounded.CheckCircle,
+                    contentDescription = "Granted",
+                    tint = EmeraldMint,
+                    modifier = Modifier.size(18.dp)
+                )
             }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 1
-            )
-            Text(
-                text = if (granted) "Ready" else "Tap to grant",
-                style = MaterialTheme.typography.labelSmall,
-                color = accent
-            )
         }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1
+        )
+        Text(
+            text = if (granted) "Ready" else "Tap to grant",
+            style = MaterialTheme.typography.labelSmall,
+            color = accent
+        )
     }
 }

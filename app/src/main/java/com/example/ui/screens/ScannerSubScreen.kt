@@ -18,7 +18,7 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,16 +44,10 @@ import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -64,8 +58,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -77,8 +73,13 @@ import com.example.system.DeviceControlHelper
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.IndigoElectric
-import com.example.ui.theme.ObsidianBackground
+import com.example.ui.theme.LiquidGlassButton
+import com.example.ui.theme.LiquidGlassCard
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassSquircleIcon
+import com.example.ui.theme.MidnightBlack
 import com.example.ui.theme.RoseCoral
+import com.example.ui.theme.liquidGlassSurface
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -122,65 +123,68 @@ fun ScannerSubScreen(
     ) {
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+                LiquidGlassChip(
                     selected = qrMode,
                     onClick = { qrMode = true },
-                    label = { Text("QR & Barcode") },
-                    leadingIcon = { Icon(Icons.Rounded.QrCodeScanner, null, modifier = Modifier.size(16.dp)) }
+                    label = "QR & Barcode",
+                    leadingIcon = Icons.Rounded.QrCodeScanner
                 )
-                FilterChip(
+                LiquidGlassChip(
                     selected = !qrMode,
                     onClick = { qrMode = false },
-                    label = { Text("Doc Scanner") },
-                    leadingIcon = { Icon(Icons.Rounded.DocumentScanner, null, modifier = Modifier.size(16.dp)) }
+                    label = "Doc Scanner",
+                    leadingIcon = Icons.Rounded.DocumentScanner
                 )
                 Spacer(Modifier.weight(1f))
-                FilterChip(
+                LiquidGlassChip(
                     selected = exportAsPdf,
                     onClick = { exportAsPdf = !exportAsPdf },
-                    label = { Text(if (exportAsPdf) "PDF" else "JPG") }
+                    label = if (exportAsPdf) "PDF" else "JPG",
+                    accent = EmeraldMint
                 )
             }
         }
 
         item {
             if (!cameraGranted) {
-                Card(
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                LiquidGlassCard(
+                    cornerRadius = 24.dp,
+                    accentGlow = CyanElectric,
+                    contentPadding = PaddingValues(20.dp)
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            Icons.Rounded.CameraAlt,
+                        LiquidGlassSquircleIcon(
+                            icon = Icons.Rounded.CameraAlt,
                             contentDescription = null,
-                            tint = CyanElectric,
-                            modifier = Modifier.size(36.dp)
+                            accent = CyanElectric,
+                            size = 52.dp,
+                            iconSize = 26.dp
                         )
                         Text(
                             text = "Camera permission needed for live QR & Document scanning",
                             style = MaterialTheme.typography.bodyMedium
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
+                            LiquidGlassButton(
                                 onClick = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
+                                accent = CyanElectric,
                                 modifier = Modifier.testTag("grant_camera_scanner_button")
                             ) {
-                                Text("Enable Camera")
+                                Text("Enable Camera", color = MidnightBlack, fontWeight = FontWeight.Bold)
                             }
-                            OutlinedButton(
+                            LiquidGlassButton(
                                 onClick = {
                                     docPhotoPicker.launch(
                                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                     )
-                                }
+                                },
+                                outlined = true
                             ) {
-                                Icon(Icons.Rounded.Image, null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Image, null, tint = CyanElectric, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Pick Doc")
                             }
@@ -192,7 +196,8 @@ fun ScannerSubScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(260.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(24.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(24.dp))
                 ) {
                     AndroidView(
                         factory = { ctx ->
@@ -241,13 +246,17 @@ fun ScannerSubScreen(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .background(ObsidianBackground.copy(alpha = 0.72f))
-                            .padding(10.dp),
+                            .padding(10.dp)
+                            .liquidGlassSurface(
+                                shape = RoundedCornerShape(20.dp),
+                                isOverlay = true
+                            )
+                            .padding(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Button(
+                        LiquidGlassButton(
                             onClick = {
-                                val cap = imageCapture ?: return@Button
+                                val cap = imageCapture ?: return@LiquidGlassButton
                                 cap.takePicture(
                                     ContextCompat.getMainExecutor(context),
                                     object : ImageCapture.OnImageCapturedCallback() {
@@ -274,24 +283,23 @@ fun ScannerSubScreen(
                                     }
                                 )
                             },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = EmeraldMint,
-                                contentColor = ObsidianBackground
-                            ),
+                            accent = EmeraldMint,
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Rounded.PictureAsPdf, null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.PictureAsPdf, null, tint = MidnightBlack, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Scan to ${if (exportAsPdf) "PDF" else "JPG"}")
+                            Text("Scan to ${if (exportAsPdf) "PDF" else "JPG"}", color = MidnightBlack, fontWeight = FontWeight.Bold)
                         }
-                        OutlinedButton(
+                        LiquidGlassButton(
                             onClick = {
                                 docPhotoPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
-                            }
+                            },
+                            outlined = true,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
                         ) {
-                            Icon(Icons.Rounded.Image, null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Rounded.Image, null, tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -301,14 +309,14 @@ fun ScannerSubScreen(
         if (latestQr != null) {
             item {
                 val qrText = latestQr!!
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = EmeraldMint.copy(alpha = 0.14f))
+                LiquidGlassCard(
+                    cornerRadius = 20.dp,
+                    tintColor = EmeraldMint.copy(alpha = 0.16f),
+                    accentGlow = EmeraldMint,
+                    contentPadding = PaddingValues(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -349,64 +357,56 @@ fun ScannerSubScreen(
             }
         } else {
             items(scans, key = { it.id }) { scan ->
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "${scan.type} • ${scan.title}",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = CyanElectric
-                                )
-                                Text(
-                                    text = scan.contentOrPath,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 2
-                                )
-                            }
-                            if (scan.type == "QR") {
-                                IconButton(onClick = {
-                                    DeviceControlHelper.copyToClipboard(context, "QR", scan.contentOrPath)
-                                }) {
-                                    Icon(Icons.Rounded.ContentCopy, "Copy", tint = CyanElectric)
-                                }
-                            } else {
-                                IconButton(onClick = {
-                                    val file = File(scan.contentOrPath)
-                                    if (file.exists()) {
-                                        val mime = if (scan.type == "DOC_PDF") "application/pdf" else "image/jpeg"
-                                        DocumentPdfHelper.shareFile(context, file, mime)
-                                    }
-                                }) {
-                                    Icon(Icons.Rounded.Share, "Share document", tint = EmeraldMint)
-                                }
-                            }
-                            IconButton(onClick = { onDeleteScan(scan.id) }) {
-                                Icon(Icons.Rounded.Delete, "Delete", tint = RoseCoral)
-                            }
-                        }
-                        if (summarizingScanId == scan.id) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text("Summarizing document with Gemini...", style = MaterialTheme.typography.labelSmall)
-                            }
-                        } else if (scan.aiSummary.isNotBlank()) {
+                LiquidGlassCard(cornerRadius = 20.dp, contentPadding = PaddingValues(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "AI Summary: ${scan.aiSummary}",
+                                text = "${scan.type} • ${scan.title}",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = CyanElectric
+                            )
+                            Text(
+                                text = scan.contentOrPath,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2
                             )
                         }
+                        if (scan.type == "QR") {
+                            IconButton(onClick = {
+                                DeviceControlHelper.copyToClipboard(context, "QR", scan.contentOrPath)
+                            }) {
+                                Icon(Icons.Rounded.ContentCopy, "Copy", tint = CyanElectric)
+                            }
+                        } else {
+                            IconButton(onClick = {
+                                val file = File(scan.contentOrPath)
+                                if (file.exists()) {
+                                    val mime = if (scan.type == "DOC_PDF") "application/pdf" else "image/jpeg"
+                                    DocumentPdfHelper.shareFile(context, file, mime)
+                                }
+                            }) {
+                                Icon(Icons.Rounded.Share, "Share document", tint = EmeraldMint)
+                            }
+                        }
+                        IconButton(onClick = { onDeleteScan(scan.id) }) {
+                            Icon(Icons.Rounded.Delete, "Delete", tint = RoseCoral)
+                        }
+                    }
+                    if (summarizingScanId == scan.id) {
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = CyanElectric)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Summarizing document with Gemini...", style = MaterialTheme.typography.labelSmall)
+                        }
+                    } else if (scan.aiSummary.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = "AI Summary: ${scan.aiSummary}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
                 }
             }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,13 +38,10 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwipeUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -58,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -78,23 +77,21 @@ import androidx.compose.ui.unit.sp
 import com.example.data.local.FloatingNoteEntity
 import com.example.data.repository.VanFlowRepository
 import com.example.scanner.DocumentPdfHelper
-import com.example.service.VanFlowAccessibilityService
 import com.example.system.ClickTargetPoint
 import com.example.system.DeviceControlHelper
-import com.example.system.OverlayBridge
 import com.example.system.PermissionHelper
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.IndigoElectric
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.LiquidGlassButton
 import com.example.ui.theme.ObsidianBackground
-import com.example.ui.theme.ObsidianCardElevated
-import com.example.ui.theme.ObsidianOutline
-import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.RoseCoral
 import com.example.ui.theme.SlateTextPrimary
 import com.example.ui.theme.SlateTextSecondary
+import com.example.ui.theme.liquidGlassSurface
+import com.example.ui.theme.liquidGlassTextFieldColors
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -181,107 +178,122 @@ fun FloatingCalculatorWindow(
         listOf("0", ".", "=", "Copy")
     )
 
-    Surface(
+    Column(
         modifier = Modifier
-            .width(300.dp)
-            .border(1.dp, ObsidianOutline, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = ObsidianSurface.copy(alpha = 0.96f)
-    ) {
-        Column {
-            FloatingWindowHeader(
-                title = "Floating Calculator",
-                accentColor = IndigoElectric,
-                onDrag = onDrag,
-                onClose = onClose
+            .width(308.dp)
+            .liquidGlassSurface(
+                shape = RoundedCornerShape(26.dp),
+                isOverlay = true,
+                accentGlow = IndigoElectric
             )
-            Column(modifier = Modifier.padding(12.dp)) {
-                Column(
+    ) {
+        FloatingWindowHeader(
+            title = "Floating Calculator",
+            accentColor = IndigoElectric,
+            onDrag = onDrag,
+            onClose = onClose
+        )
+        Column(modifier = Modifier.padding(12.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassSurface(
+                        shape = RoundedCornerShape(18.dp),
+                        tintColor = Color(0x66040711)
+                    )
+                    .padding(14.dp),
+                horizontalAlignment = Alignment.End
+            ) {
+                Text(
+                    text = expression.ifEmpty { "0" },
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 14.sp,
+                    color = SlateTextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = result,
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = CyanElectric,
+                    maxLines = 1
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+            buttons.forEach { row ->
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(ObsidianBackground)
-                        .padding(12.dp),
-                    horizontalAlignment = Alignment.End
+                        .padding(vertical = 3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
-                    Text(
-                        text = expression.ifEmpty { "0" },
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 14.sp,
-                        color = SlateTextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = result,
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = CyanElectric,
-                        maxLines = 1
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                buttons.forEach { row ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        row.forEach { key ->
-                            val isOp = key in listOf("÷", "×", "−", "+", "%")
-                            val isEquals = key == "="
-                            val bg = when {
-                                isEquals -> CyanElectric
-                                isOp -> IndigoElectric.copy(alpha = 0.28f)
-                                key == "C" -> RoseCoral.copy(alpha = 0.25f)
-                                else -> ObsidianCardElevated
-                            }
-                            val fg = if (isEquals) ObsidianBackground else SlateTextPrimary
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(bg)
-                                    .clickable {
-                                        when (key) {
-                                            "C" -> {
-                                                expression = ""
-                                                result = "0"
-                                            }
-                                            "⌫" -> {
-                                                if (expression.isNotEmpty()) {
-                                                    expression = expression.dropLast(1)
-                                                    result = evaluateCalculatorExpression(expression)
-                                                }
-                                            }
-                                            "=" -> {
+                    row.forEach { key ->
+                        val isOp = key in listOf("÷", "×", "−", "+", "%")
+                        val isEquals = key == "="
+                        val bg = when {
+                            isEquals -> CyanElectric
+                            isOp -> IndigoElectric.copy(alpha = 0.28f)
+                            key == "C" -> RoseCoral.copy(alpha = 0.24f)
+                            else -> Color(0x16FFFFFF)
+                        }
+                        val borderColor = when {
+                            isEquals -> Color.White.copy(alpha = 0.55f)
+                            isOp -> IndigoElectric.copy(alpha = 0.45f)
+                            key == "C" -> RoseCoral.copy(alpha = 0.45f)
+                            else -> Color.White.copy(alpha = 0.18f)
+                        }
+                        val fg = if (isEquals) ObsidianBackground else SlateTextPrimary
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(bg)
+                                .border(
+                                    width = 1.dp,
+                                    brush = Brush.linearGradient(
+                                        listOf(borderColor, Color.White.copy(alpha = 0.06f))
+                                    ),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .clickable {
+                                    when (key) {
+                                        "C" -> {
+                                            expression = ""
+                                            result = "0"
+                                        }
+                                        "⌫" -> {
+                                            if (expression.isNotEmpty()) {
+                                                expression = expression.dropLast(1)
                                                 result = evaluateCalculatorExpression(expression)
-                                                if (result != "Error") expression = result
-                                            }
-                                            "Copy" -> {
-                                                DeviceControlHelper.copyToClipboard(context, "Result", result)
-                                            }
-                                            else -> {
-                                                expression += key
-                                                val preview = evaluateCalculatorExpression(expression)
-                                                if (preview != "Error") result = preview
                                             }
                                         }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = key,
-                                    fontFamily = JetBrainsMonoFontFamily,
-                                    fontSize = if (key == "Copy") 11.sp else 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = fg
-                                )
-                            }
+                                        "=" -> {
+                                            result = evaluateCalculatorExpression(expression)
+                                            if (result != "Error") expression = result
+                                        }
+                                        "Copy" -> {
+                                            DeviceControlHelper.copyToClipboard(context, "Result", result)
+                                        }
+                                        else -> {
+                                            expression += key
+                                            val preview = evaluateCalculatorExpression(expression)
+                                            if (preview != "Error") result = preview
+                                        }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = key,
+                                fontFamily = JetBrainsMonoFontFamily,
+                                fontSize = if (key == "Copy") 11.sp else 16.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = fg
+                            )
                         }
                     }
                 }
@@ -301,128 +313,137 @@ fun FloatingNotesWindow(
     var titleInput by remember { mutableStateOf("") }
     var bodyInput by remember { mutableStateOf("") }
 
-    Surface(
+    Column(
         modifier = Modifier
-            .width(332.dp)
-            .height(410.dp)
-            .border(1.dp, ObsidianOutline, RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
-        color = ObsidianSurface.copy(alpha = 0.96f)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            FloatingWindowHeader(
-                title = "Floating Notes",
-                accentColor = AmberGold,
-                onDrag = onDrag,
-                onClose = onClose
+            .width(336.dp)
+            .height(420.dp)
+            .liquidGlassSurface(
+                shape = RoundedCornerShape(26.dp),
+                isOverlay = true,
+                accentGlow = AmberGold
             )
-            Column(
-                modifier = Modifier.padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        FloatingWindowHeader(
+            title = "Floating Notes",
+            accentColor = AmberGold,
+            onDrag = onDrag,
+            onClose = onClose
+        )
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedTextField(
+                value = titleInput,
+                onValueChange = { titleInput = it },
+                placeholder = { Text("Note title...", style = MaterialTheme.typography.bodySmall) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = liquidGlassTextFieldColors(),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
-                    value = titleInput,
-                    onValueChange = { titleInput = it },
-                    placeholder = { Text("Note title...", style = MaterialTheme.typography.bodySmall) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    value = bodyInput,
+                    onValueChange = { bodyInput = it },
+                    placeholder = { Text("Quick note or reminder...", style = MaterialTheme.typography.bodySmall) },
+                    maxLines = 2,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = liquidGlassTextFieldColors(),
+                    modifier = Modifier.weight(1f)
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                IconButton(
+                    onClick = {
+                        if (titleInput.isBlank() && bodyInput.isBlank()) return@IconButton
+                        val t = titleInput.trim().ifEmpty { "Quick Note" }
+                        val b = bodyInput.trim()
+                        titleInput = ""
+                        bodyInput = ""
+                        scope.launch {
+                            repository.saveNote(FloatingNoteEntity(title = t, content = b))
+                        }
+                    },
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(AmberGold)
+                        .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
                 ) {
-                    OutlinedTextField(
-                        value = bodyInput,
-                        onValueChange = { bodyInput = it },
-                        placeholder = { Text("Quick note or reminder...", style = MaterialTheme.typography.bodySmall) },
-                        maxLines = 2,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Icon(Icons.Rounded.Add, "Save Note", tint = ObsidianBackground)
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(notes, key = { it.id }) { note ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(16.dp),
+                            tintColor = Color(0x16FFFFFF),
+                            accentGlow = if (note.isPinned) AmberGold else null
+                        )
+                        .padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = note.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (note.isPinned) AmberGold else SlateTextPrimary
+                        )
+                        if (note.content.isNotBlank()) {
+                            Text(
+                                text = note.content,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SlateTextSecondary,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = {
-                            if (titleInput.isBlank() && bodyInput.isBlank()) return@IconButton
-                            val t = titleInput.trim().ifEmpty { "Quick Note" }
-                            val b = bodyInput.trim()
-                            titleInput = ""
-                            bodyInput = ""
                             scope.launch {
-                                repository.saveNote(FloatingNoteEntity(title = t, content = b))
+                                repository.saveNote(note.copy(isPinned = !note.isPinned))
                             }
                         },
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(AmberGold)
+                        modifier = Modifier.size(30.dp)
                     ) {
-                        Icon(Icons.Rounded.Add, "Save Note", tint = ObsidianBackground)
+                        Icon(
+                            Icons.Rounded.PushPin,
+                            "Pin",
+                            tint = if (note.isPinned) AmberGold else SlateTextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            scope.launch { repository.deleteNote(note.id) }
+                        },
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            "Delete",
+                            tint = RoseCoral,
+                            modifier = Modifier.size(16.dp)
+                        )
                     }
                 }
             }
-
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                items(notes, key = { it.id }) { note ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(ObsidianCardElevated)
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = note.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (note.isPinned) AmberGold else SlateTextPrimary
-                            )
-                            if (note.content.isNotBlank()) {
-                                Text(
-                                    text = note.content,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SlateTextSecondary,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = {
-                                scope.launch {
-                                    repository.saveNote(note.copy(isPinned = !note.isPinned))
-                                }
-                            },
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.PushPin,
-                                "Pin",
-                                tint = if (note.isPinned) AmberGold else SlateTextSecondary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                scope.launch { repository.deleteNote(note.id) }
-                            },
-                            modifier = Modifier.size(30.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.Delete,
-                                "Delete",
-                                tint = RoseCoral,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
         }
+        Spacer(Modifier.height(10.dp))
     }
 }
 
@@ -496,52 +517,52 @@ fun ColorPickerLoupeOverlay(
             )
         }
 
-        Surface(
+        Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 36.dp, start = 16.dp, end = 16.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = ObsidianSurface.copy(alpha = 0.96f)
-        ) {
-            Row(
-                modifier = Modifier.padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Color(pickedPixel))
-                        .border(2.dp, Color.White, CircleShape)
+                .padding(bottom = 36.dp, start = 16.dp, end = 16.dp)
+                .liquidGlassSurface(
+                    shape = RoundedCornerShape(24.dp),
+                    isOverlay = true,
+                    accentGlow = Color(pickedPixel)
                 )
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = hex,
-                        fontFamily = JetBrainsMonoFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        color = SlateTextPrimary
-                    )
-                    Text(
-                        text = rgbStr,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = SlateTextSecondary
-                    )
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Color(pickedPixel))
+                    .border(2.dp, Color.White, CircleShape)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = hex,
+                    fontFamily = JetBrainsMonoFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    color = SlateTextPrimary
+                )
+                Text(
+                    text = rgbStr,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = SlateTextSecondary
+                )
+            }
+            IconButton(onClick = { DeviceControlHelper.copyToClipboard(context, "HEX Color", hex) }) {
+                Icon(Icons.Rounded.ContentCopy, "Copy HEX", tint = CyanElectric)
+            }
+            IconButton(onClick = {
+                scope.launch {
+                    repository.saveSwatch(hex, rgbStr, "Picked Screen Color")
+                    Toast.makeText(context, "Saved $hex to Color Vault", Toast.LENGTH_SHORT).show()
                 }
-                IconButton(onClick = { DeviceControlHelper.copyToClipboard(context, "HEX Color", hex) }) {
-                    Icon(Icons.Rounded.ContentCopy, "Copy HEX", tint = CyanElectric)
-                }
-                IconButton(onClick = {
-                    scope.launch {
-                        repository.saveSwatch(hex, rgbStr, "Picked Screen Color")
-                        Toast.makeText(context, "Saved $hex to Color Vault", Toast.LENGTH_SHORT).show()
-                    }
-                }) {
-                    Icon(Icons.Rounded.Bookmark, "Save Swatch", tint = EmeraldMint)
-                }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Rounded.Close, "Close Color Picker", tint = RoseCoral)
-                }
+            }) {
+                Icon(Icons.Rounded.Bookmark, "Save Swatch", tint = EmeraldMint)
+            }
+            IconButton(onClick = onClose) {
+                Icon(Icons.Rounded.Close, "Close Color Picker", tint = RoseCoral)
             }
         }
     }
@@ -623,89 +644,94 @@ fun DrawOnScreenOverlay(onClose: () -> Unit) {
             }
         }
 
-        Surface(
+        Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 32.dp, start = 14.dp, end = 14.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = ObsidianSurface.copy(alpha = 0.94f)
+                .padding(bottom = 32.dp, start = 14.dp, end = 14.dp)
+                .liquidGlassSurface(
+                    shape = RoundedCornerShape(26.dp),
+                    isOverlay = true,
+                    accentGlow = selectedColor
+                )
+                .padding(12.dp)
         ) {
-            Column(modifier = Modifier.padding(10.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    palette.forEach { col ->
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(col)
-                                .border(
-                                    width = if (selectedColor == col) 2.5.dp else 1.dp,
-                                    color = if (selectedColor == col) Color.White else ObsidianOutline,
-                                    shape = CircleShape
-                                )
-                                .clickable { selectedColor = col }
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = if (highlighter) "Highlighter" else "Pen",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = CyanElectric,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                palette.forEach { col ->
+                    Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(ObsidianCardElevated)
-                            .clickable { highlighter = !highlighter }
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(col)
+                            .border(
+                                width = if (selectedColor == col) 2.5.dp else 1.dp,
+                                color = if (selectedColor == col) Color.White else Color.White.copy(alpha = 0.28f),
+                                shape = CircleShape
+                            )
+                            .clickable { selectedColor = col }
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    IconButton(onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) }) {
-                        Icon(Icons.AutoMirrored.Rounded.Undo, "Undo", tint = SlateTextPrimary)
-                    }
-                    IconButton(onClick = { strokes.clear() }) {
-                        Icon(Icons.Rounded.Delete, "Clear", tint = RoseCoral)
-                    }
-                    IconButton(onClick = {
-                        if (canvasSize.width > 0 && canvasSize.height > 0) {
-                            val bmp = Bitmap.createBitmap(canvasSize.width, canvasSize.height, Bitmap.Config.ARGB_8888)
-                            val canvas = android.graphics.Canvas(bmp)
-                            canvas.drawColor(ObsidianBackground.toArgb())
-                            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                                style = android.graphics.Paint.Style.STROKE
-                                strokeCap = android.graphics.Paint.Cap.ROUND
-                                strokeJoin = android.graphics.Paint.Join.ROUND
-                            }
-                            strokes.forEach { s ->
-                                if (s.points.size >= 2) {
-                                    paint.color = s.color.copy(alpha = s.alpha).toArgb()
-                                    paint.strokeWidth = s.widthPx
-                                    val p = android.graphics.Path().apply {
-                                        moveTo(s.points.first().x, s.points.first().y)
-                                        s.points.drop(1).forEach { lineTo(it.x, it.y) }
-                                    }
-                                    canvas.drawPath(p, paint)
-                                }
-                            }
-                            val file = DocumentPdfHelper.saveAsJpg(context, bmp, "rspace_sketch")
-                            DocumentPdfHelper.shareFile(context, file, "image/jpeg")
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = if (highlighter) "Highlighter" else "Pen",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = CyanElectric,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(CyanElectric.copy(alpha = 0.16f))
+                        .border(1.dp, CyanElectric.copy(alpha = 0.45f), RoundedCornerShape(50))
+                        .clickable { highlighter = !highlighter }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) }) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, "Undo", tint = SlateTextPrimary)
+                }
+                IconButton(onClick = { strokes.clear() }) {
+                    Icon(Icons.Rounded.Delete, "Clear", tint = RoseCoral)
+                }
+                IconButton(onClick = {
+                    if (canvasSize.width > 0 && canvasSize.height > 0) {
+                        val bmp = Bitmap.createBitmap(canvasSize.width, canvasSize.height, Bitmap.Config.ARGB_8888)
+                        val canvas = android.graphics.Canvas(bmp)
+                        canvas.drawColor(ObsidianBackground.toArgb())
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeCap = android.graphics.Paint.Cap.ROUND
+                            strokeJoin = android.graphics.Paint.Join.ROUND
                         }
-                    }) {
-                        Icon(Icons.Rounded.Share, "Save & Share Sketch", tint = EmeraldMint)
+                        strokes.forEach { s ->
+                            if (s.points.size >= 2) {
+                                paint.color = s.color.copy(alpha = s.alpha).toArgb()
+                                paint.strokeWidth = s.widthPx
+                                val p = android.graphics.Path().apply {
+                                    moveTo(s.points.first().x, s.points.first().y)
+                                    s.points.drop(1).forEach { lineTo(it.x, it.y) }
+                                }
+                                canvas.drawPath(p, paint)
+                            }
+                        }
+                        val file = DocumentPdfHelper.saveAsJpg(context, bmp, "rspace_sketch")
+                        DocumentPdfHelper.shareFile(context, file, "image/jpeg")
                     }
-                    Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = onClose,
-                        colors = ButtonDefaults.buttonColors(containerColor = RoseCoral, contentColor = Color.White)
-                    ) {
-                        Text("Done")
-                    }
+                }) {
+                    Icon(Icons.Rounded.Share, "Save & Share Sketch", tint = EmeraldMint)
+                }
+                Spacer(Modifier.weight(1f))
+                LiquidGlassButton(
+                    onClick = onClose,
+                    accent = RoseCoral,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+                ) {
+                    Text("Done", fontWeight = FontWeight.Bold, color = Color.White)
                 }
             }
         }
@@ -726,95 +752,104 @@ fun AutoClickerControlBar(
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
-    Surface(
+    Column(
         modifier = Modifier
-            .border(1.dp, ObsidianOutline, RoundedCornerShape(18.dp)),
-        shape = RoundedCornerShape(18.dp),
-        color = ObsidianSurface.copy(alpha = 0.96f)
+            .liquidGlassSurface(
+                shape = RoundedCornerShape(22.dp),
+                isOverlay = true,
+                accentGlow = if (isRunning) RoseCoral else EmeraldMint
+            )
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (isRunning) RoseCoral else EmeraldMint)
-                        .clickable {
-                            if (!PermissionHelper.isAccessibilityServiceEnabled(context)) {
-                                Toast.makeText(
-                                    context,
-                                    "Enable R Space Accessibility Service for Auto Clicker",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                context.startActivity(PermissionHelper.buildAccessibilitySettingsIntent())
-                            } else {
-                                onToggleRun()
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = if (isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = "Start or Pause Auto Clicker",
-                        tint = ObsidianBackground
-                    )
-                }
-                IconButton(onClick = onAddTap, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.Add, "Add Tap Target", tint = CyanElectric)
-                }
-                IconButton(onClick = onAddSwipe, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.SwipeUp, "Add Swipe Target", tint = IndigoElectric)
-                }
-                IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Rounded.Delete, "Clear Targets", tint = AmberGold)
-                }
-                IconButton(
-                    onClick = onClose,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .pointerInput(Unit) {
-                            detectDragGestures { change, drag ->
-                                change.consume()
-                                onDrag(drag.x, drag.y)
-                            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(if (isRunning) RoseCoral else EmeraldMint)
+                    .border(1.dp, Color.White.copy(alpha = 0.55f), CircleShape)
+                    .clickable {
+                        if (!PermissionHelper.isAccessibilityServiceEnabled(context)) {
+                            Toast.makeText(
+                                context,
+                                "Enable R Space Accessibility Service for Auto Clicker",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            context.startActivity(PermissionHelper.buildAccessibilitySettingsIntent())
+                        } else {
+                            onToggleRun()
                         }
-                ) {
-                    Icon(Icons.Rounded.Close, "Close Auto Clicker", tint = RoseCoral)
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
+                    },
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "$targetCount pts • ${intervalMs}ms",
-                    fontFamily = JetBrainsMonoFontFamily,
-                    fontSize = 11.sp,
-                    color = SlateTextSecondary,
-                    modifier = Modifier.pointerInput(Unit) {
+                Icon(
+                    imageVector = if (isRunning) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = "Start or Pause Auto Clicker",
+                    tint = ObsidianBackground
+                )
+            }
+            IconButton(onClick = onAddTap, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Rounded.Add, "Add Tap Target", tint = CyanElectric)
+            }
+            IconButton(onClick = onAddSwipe, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Rounded.SwipeUp, "Add Swipe Target", tint = IndigoElectric)
+            }
+            IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Rounded.Delete, "Clear Targets", tint = AmberGold)
+            }
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier
+                    .size(36.dp)
+                    .pointerInput(Unit) {
                         detectDragGestures { change, drag ->
                             change.consume()
                             onDrag(drag.x, drag.y)
                         }
                     }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    listOf(100L, 350L, 1000L).forEach { ms ->
-                        Text(
-                            text = "${ms}ms",
-                            fontSize = 10.sp,
-                            color = if (intervalMs == ms) ObsidianBackground else SlateTextPrimary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (intervalMs == ms) CyanElectric else ObsidianCardElevated)
-                                .clickable { onChangeInterval(ms) }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
+            ) {
+                Icon(Icons.Rounded.Close, "Close Auto Clicker", tint = RoseCoral)
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = "$targetCount pts • ${intervalMs}ms",
+                fontFamily = JetBrainsMonoFontFamily,
+                fontSize = 11.sp,
+                color = SlateTextSecondary,
+                modifier = Modifier.pointerInput(Unit) {
+                    detectDragGestures { change, drag ->
+                        change.consume()
+                        onDrag(drag.x, drag.y)
                     }
+                }
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                listOf(100L, 350L, 1000L).forEach { ms ->
+                    Text(
+                        text = "${ms}ms",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (intervalMs == ms) ObsidianBackground else SlateTextPrimary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (intervalMs == ms) CyanElectric else Color(0x16FFFFFF))
+                            .border(
+                                width = 1.dp,
+                                color = if (intervalMs == ms) Color.White.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable { onChangeInterval(ms) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
                 }
             }
         }
@@ -826,15 +861,23 @@ fun AutoClickerTargetBadge(
     target: ClickTargetPoint,
     onDrag: (Float, Float) -> Unit
 ) {
+    val base = if (target.isSwipe) IndigoElectric else CyanElectric
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(46.dp)
             .clip(CircleShape)
             .background(
-                if (target.isSwipe) IndigoElectric.copy(alpha = 0.85f)
-                else CyanElectric.copy(alpha = 0.85f)
+                Brush.linearGradient(
+                    colors = listOf(base.copy(alpha = 0.90f), base.copy(alpha = 0.72f))
+                )
             )
-            .border(2.dp, Color.White, CircleShape)
+            .border(
+                width = 2.dp,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color.White, Color.White.copy(alpha = 0.35f))
+                ),
+                shape = CircleShape
+            )
             .pointerInput(target.id) {
                 detectDragGestures { change, dragAmount ->
                     change.consume()

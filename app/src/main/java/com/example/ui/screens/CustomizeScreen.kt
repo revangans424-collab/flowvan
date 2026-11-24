@@ -28,14 +28,9 @@ import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -57,7 +52,14 @@ import com.example.system.PermissionHelper
 import com.example.system.PermissionStatus
 import com.example.ui.theme.CyanElectric
 import com.example.ui.theme.EmeraldMint
-import com.example.ui.theme.ObsidianBackground
+import com.example.ui.theme.LiquidGlassButton
+import com.example.ui.theme.LiquidGlassCard
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassSquircleIcon
+import com.example.ui.theme.LiquidGlassSwitch
+import com.example.ui.theme.MidnightBlack
+import com.example.ui.theme.liquidGlassSliderColors
+import com.example.ui.theme.liquidGlassSurface
 import kotlin.math.roundToInt
 
 @Composable
@@ -79,7 +81,7 @@ fun CustomizeScreen(
 ) {
     val context = LocalContext.current
     val installedApps = remember { DeviceControlHelper.getInstalledLauncherApps(context) }
-    val accentOptions = listOf("#38BDF8", "#818CF8", "#34D399", "#FB7185", "#FBBF24")
+    val accentOptions = listOf("#38BDF8", "#818CF8", "#34D399", "#FB7185", "#FBBF24", "#FFFFFF")
     val doubleTapOptions = listOf(
         "CROP_TO_AI" to "Crop to AI",
         "BROWSER" to "Mini Browser",
@@ -92,6 +94,9 @@ fun CustomizeScreen(
         "SCREENSHOT" to "Screenshot",
         "NONE" to "Nonaktif"
     )
+    val accentColor = remember(settings.accentHex) {
+        runCatching { Color(android.graphics.Color.parseColor(settings.accentHex)) }.getOrDefault(CyanElectric)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -101,240 +106,244 @@ fun CustomizeScreen(
         item {
             Text("Tampilan & Mode Bubble", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(10.dp))
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            LiquidGlassCard(
+                cornerRadius = 26.dp,
+                accentGlow = accentColor,
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(148.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(ObsidianBackground)
-                            .padding(horizontal = if (settings.bubbleStyle == "EDGE_HANDLE") 0.dp else 12.dp),
-                        contentAlignment = if (settings.bubbleStyle == "EDGE_HANDLE") {
-                            Alignment.CenterEnd
-                        } else {
-                            Alignment.Center
-                        }
-                    ) {
-                        FloatingBubbleButton(
-                            settings = settings,
-                            onTap = {},
-                            onDrag = { _, _ -> },
-                            onDragEnd = {}
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(148.dp)
+                        .liquidGlassSurface(
+                            shape = RoundedCornerShape(20.dp),
+                            tintColor = Color(0x66060913)
                         )
-                    }
-
-                    Text("Mode Tampilan Mengambang", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        FilterChip(
-                            selected = settings.bubbleStyle != "EDGE_HANDLE",
-                            onClick = { onBubbleStyleChange("BUBBLE") },
-                            label = { Text("Floating Bubble") },
-                            modifier = Modifier.testTag("style_bubble_chip")
-                        )
-                        FilterChip(
-                            selected = settings.bubbleStyle == "EDGE_HANDLE",
-                            onClick = { onBubbleStyleChange("EDGE_HANDLE") },
-                            label = { Text("Edge Panel Tipis") },
-                            modifier = Modifier.testTag("style_edge_chip")
-                        )
-                    }
-
-                    if (settings.bubbleStyle == "EDGE_HANDLE") {
-                        Column {
-                            Text(
-                                text = "Lebar Edge Panel: ${settings.edgeWidthDp.roundToInt()} dp",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Slider(
-                                value = settings.edgeWidthDp,
-                                onValueChange = onEdgeWidthChange,
-                                valueRange = 4f..20f,
-                                modifier = Modifier.testTag("edge_width_slider")
-                            )
-                        }
-                        Column {
-                            Text(
-                                text = "Panjang Edge Panel: ${settings.edgeHeightDp.roundToInt()} dp",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Slider(
-                                value = settings.edgeHeightDp,
-                                onValueChange = onEdgeHeightChange,
-                                valueRange = 36f..140f,
-                                modifier = Modifier.testTag("edge_height_slider")
-                            )
-                        }
+                        .padding(horizontal = if (settings.bubbleStyle == "EDGE_HANDLE") 0.dp else 12.dp),
+                    contentAlignment = if (settings.bubbleStyle == "EDGE_HANDLE") {
+                        Alignment.CenterEnd
                     } else {
-                        Column {
-                            Text(
-                                text = "Ukuran Bubble: ${settings.bubbleSizeDp.roundToInt()} dp",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Slider(
-                                value = settings.bubbleSizeDp,
-                                onValueChange = onBubbleSizeChange,
-                                valueRange = 42f..76f,
-                                modifier = Modifier.testTag("bubble_size_slider")
-                            )
-                        }
+                        Alignment.Center
                     }
+                ) {
+                    FloatingBubbleButton(
+                        settings = settings,
+                        onTap = {},
+                        onDrag = { _, _ -> },
+                        onDragEnd = {}
+                    )
+                }
 
-                    Column {
-                        Text(
-                            text = "Transparansi: ${(settings.bubbleOpacity * 100).roundToInt()}%",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                        Slider(
-                            value = settings.bubbleOpacity,
-                            onValueChange = onBubbleOpacityChange,
-                            valueRange = 0.35f..1.0f,
-                            modifier = Modifier.testTag("bubble_opacity_slider")
-                        )
-                    }
+                Spacer(Modifier.height(14.dp))
+                Text("Mode Tampilan Mengambang", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LiquidGlassChip(
+                        selected = settings.bubbleStyle != "EDGE_HANDLE",
+                        onClick = { onBubbleStyleChange("BUBBLE") },
+                        label = "Floating Bubble",
+                        accent = accentColor,
+                        modifier = Modifier.testTag("style_bubble_chip")
+                    )
+                    LiquidGlassChip(
+                        selected = settings.bubbleStyle == "EDGE_HANDLE",
+                        onClick = { onBubbleStyleChange("EDGE_HANDLE") },
+                        label = "Edge Panel Tipis",
+                        accent = accentColor,
+                        modifier = Modifier.testTag("style_edge_chip")
+                    )
+                }
 
-                    Text("Warna Aksen", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        accentOptions.forEach { hex ->
-                            val color = Color(android.graphics.Color.parseColor(hex))
-                            val selected = settings.accentHex == hex
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(color)
-                                    .border(
-                                        width = if (selected) 3.dp else 1.dp,
-                                        color = if (selected) Color.White else Color.Transparent,
-                                        shape = CircleShape
-                                    )
-                                    .clickable { onAccentHexChange(hex) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (selected) {
-                                    Icon(
-                                        Icons.Rounded.Check,
-                                        contentDescription = "Selected $hex",
-                                        tint = ObsidianBackground,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
+                Spacer(Modifier.height(12.dp))
+                if (settings.bubbleStyle == "EDGE_HANDLE") {
+                    Text(
+                        text = "Lebar Edge Panel: ${settings.edgeWidthDp.roundToInt()} dp",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Slider(
+                        value = settings.edgeWidthDp,
+                        onValueChange = onEdgeWidthChange,
+                        valueRange = 4f..20f,
+                        colors = liquidGlassSliderColors(accentColor),
+                        modifier = Modifier.testTag("edge_width_slider")
+                    )
+                    Text(
+                        text = "Panjang Edge Panel: ${settings.edgeHeightDp.roundToInt()} dp",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Slider(
+                        value = settings.edgeHeightDp,
+                        onValueChange = onEdgeHeightChange,
+                        valueRange = 36f..140f,
+                        colors = liquidGlassSliderColors(accentColor),
+                        modifier = Modifier.testTag("edge_height_slider")
+                    )
+                } else {
+                    Text(
+                        text = "Ukuran Bubble: ${settings.bubbleSizeDp.roundToInt()} dp",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Slider(
+                        value = settings.bubbleSizeDp,
+                        onValueChange = onBubbleSizeChange,
+                        valueRange = 42f..76f,
+                        colors = liquidGlassSliderColors(accentColor),
+                        modifier = Modifier.testTag("bubble_size_slider")
+                    )
+                }
+
+                Text(
+                    text = "Transparansi: ${(settings.bubbleOpacity * 100).roundToInt()}%",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Slider(
+                    value = settings.bubbleOpacity,
+                    onValueChange = onBubbleOpacityChange,
+                    valueRange = 0.35f..1.0f,
+                    colors = liquidGlassSliderColors(accentColor),
+                    modifier = Modifier.testTag("bubble_opacity_slider")
+                )
+
+                Text("Warna Aksen", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    accentOptions.forEach { hex ->
+                        val color = Color(android.graphics.Color.parseColor(hex))
+                        val selected = settings.accentHex.equals(hex, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) {
+                                        if (hex.equals("#FFFFFF", ignoreCase = true)) CyanElectric else Color.White
+                                    } else {
+                                        Color.White.copy(alpha = 0.30f)
+                                    },
+                                    shape = CircleShape
+                                )
+                                .clickable { onAccentHexChange(hex) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (selected) {
+                                Icon(
+                                    Icons.Rounded.Check,
+                                    contentDescription = "Selected $hex",
+                                    tint = MidnightBlack,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
+                }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Tempel ke Tepi Layar", style = MaterialTheme.typography.bodyMedium)
-                        Switch(
-                            checked = settings.snapToEdge,
-                            onCheckedChange = onSnapToEdgeChange
-                        )
-                    }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Tempel ke Tepi Layar", style = MaterialTheme.typography.bodyMedium)
+                    LiquidGlassSwitch(
+                        checked = settings.snapToEdge,
+                        onCheckedChange = onSnapToEdgeChange,
+                        activeColor = accentColor
+                    )
+                }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Obsidian Dark Theme", style = MaterialTheme.typography.bodyMedium)
-                        Switch(
-                            checked = settings.darkTheme,
-                            onCheckedChange = onDarkThemeChange,
-                            modifier = Modifier.testTag("dark_theme_switch")
-                        )
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Obsidian Liquid Dark Theme", style = MaterialTheme.typography.bodyMedium)
+                    LiquidGlassSwitch(
+                        checked = settings.darkTheme,
+                        onCheckedChange = onDarkThemeChange,
+                        activeColor = accentColor,
+                        modifier = Modifier.testTag("dark_theme_switch")
+                    )
                 }
             }
         }
 
         // Quick Gestures Card
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+            LiquidGlassCard(cornerRadius = 24.dp, contentPadding = PaddingValues(16.dp)) {
+                Text("Gestur Cepat Bubble / Edge Panel", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(10.dp))
+                Text("Ketuk 2x (Double Tap)", style = MaterialTheme.typography.bodySmall, color = CyanElectric)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("Gestur Cepat Bubble / Edge Panel", style = MaterialTheme.typography.titleSmall)
-                    Text("Ketuk 2x (Double Tap)", style = MaterialTheme.typography.bodySmall, color = CyanElectric)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        doubleTapOptions.forEach { (key, label) ->
-                            FilterChip(
-                                selected = settings.bubbleDoubleTapAction == key,
-                                onClick = { onDoubleTapActionChange(key) },
-                                label = { Text(label) }
-                            )
-                        }
+                    doubleTapOptions.forEach { (key, label) ->
+                        LiquidGlassChip(
+                            selected = settings.bubbleDoubleTapAction == key,
+                            onClick = { onDoubleTapActionChange(key) },
+                            label = label,
+                            accent = CyanElectric
+                        )
                     }
+                }
 
-                    Text("Tekan Lama (Long Press)", style = MaterialTheme.typography.bodySmall, color = EmeraldMint)
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        longPressOptions.forEach { (key, label) ->
-                            FilterChip(
-                                selected = settings.bubbleLongPressAction == key,
-                                onClick = { onLongPressActionChange(key) },
-                                label = { Text(label) }
-                            )
-                        }
+                Spacer(Modifier.height(12.dp))
+                Text("Tekan Lama (Long Press)", style = MaterialTheme.typography.bodySmall, color = EmeraldMint)
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    longPressOptions.forEach { (key, label) ->
+                        LiquidGlassChip(
+                            selected = settings.bubbleLongPressAction == key,
+                            onClick = { onLongPressActionChange(key) },
+                            label = label,
+                            accent = EmeraldMint
+                        )
                     }
                 }
             }
         }
 
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Overlay & Accessibility Controls", style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        text = "R Space menggunakan Android Overlay & Accessibility API khusus untuk menampilkan alat mengambang, aksi Assistive Touch, dan Auto Clicker. Tanpa iklan & tanpa pelacakan data.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                context.startActivity(PermissionHelper.buildOverlaySettingsIntent(context))
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.Layers, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (permissions.overlayGranted) "Overlay ON" else "Grant Overlay")
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                context.startActivity(PermissionHelper.buildAccessibilitySettingsIntent())
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.AccessibilityNew, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (permissions.accessibilityEnabled) "A11y ON" else "Enable A11y")
-                        }
+            LiquidGlassCard(cornerRadius = 24.dp, contentPadding = PaddingValues(16.dp)) {
+                Text("Overlay & Accessibility Controls", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "R Space menggunakan Android Overlay & Accessibility API khusus untuk menampilkan alat mengambang, aksi Assistive Touch, dan Auto Clicker. Tanpa iklan & tanpa pelacakan data.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LiquidGlassButton(
+                        onClick = {
+                            context.startActivity(PermissionHelper.buildOverlaySettingsIntent(context))
+                        },
+                        outlined = true,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Layers, null, tint = CyanElectric, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (permissions.overlayGranted) "Overlay ON" else "Grant Overlay", style = MaterialTheme.typography.labelMedium)
+                    }
+                    LiquidGlassButton(
+                        onClick = {
+                            context.startActivity(PermissionHelper.buildAccessibilitySettingsIntent())
+                        },
+                        outlined = true,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.AccessibilityNew, null, tint = EmeraldMint, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (permissions.accessibilityEnabled) "A11y ON" else "Enable A11y", style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -342,25 +351,22 @@ fun CustomizeScreen(
 
         // About Developer Shortcut Card
         item {
-            Card(
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            LiquidGlassCard(
+                cornerRadius = 24.dp,
+                accentGlow = CyanElectric,
+                contentPadding = PaddingValues(14.dp),
+                onClick = onOpenDeveloper,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
-                    .clickable(onClick = onOpenDeveloper)
                     .testTag("customize_open_developer_card")
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painter = painterResource(id = R.drawable.img_developer_profile),
                         contentDescription = "Rizki Revandita Pratama",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(50.dp)
                             .clip(CircleShape)
                             .border(1.5.dp, CyanElectric, CircleShape)
                     )
@@ -408,32 +414,34 @@ fun CustomizeScreen(
 
         items(installedApps.take(25), key = { it.packageName }) { app ->
             val isPinned = settings.pinnedPackages.contains(app.packageName)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onTogglePinnedApp(app.packageName) }
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            LiquidGlassCard(
+                cornerRadius = 18.dp,
+                accentGlow = if (isPinned) EmeraldMint else null,
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                onClick = { onTogglePinnedApp(app.packageName) },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    Icons.Rounded.Apps,
-                    contentDescription = null,
-                    tint = if (isPinned) EmeraldMint else CyanElectric,
-                    modifier = Modifier.size(22.dp)
-                )
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(app.label, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        app.packageName,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    LiquidGlassSquircleIcon(
+                        icon = Icons.Rounded.Apps,
+                        contentDescription = null,
+                        accent = if (isPinned) EmeraldMint else CyanElectric,
+                        size = 38.dp,
+                        iconSize = 19.dp,
+                        cornerRadius = 12.dp
                     )
-                }
-                if (isPinned) {
-                    Icon(Icons.Rounded.Check, "Pinned", tint = EmeraldMint)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(app.label, style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            app.packageName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (isPinned) {
+                        Icon(Icons.Rounded.Check, "Pinned", tint = EmeraldMint)
+                    }
                 }
             }
         }
