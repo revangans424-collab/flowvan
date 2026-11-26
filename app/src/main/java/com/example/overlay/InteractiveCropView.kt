@@ -5,9 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.Rect
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
@@ -20,7 +17,7 @@ import kotlin.math.min
 /**
  * Custom full-screen Crop View rendered over the captured screen bitmap.
  * Supports drag-to-create, corner drag-to-resize, and inside drag-to-move.
- * Keeps the inside of the selection box bright/clear while dimming the outside.
+ * Maintains uniform screen transparency across the entire viewport with a Liquid Glass selection frame.
  */
 class InteractiveCropView @JvmOverloads constructor(
     context: Context,
@@ -41,6 +38,7 @@ class InteractiveCropView @JvmOverloads constructor(
     private val bitmapDestRect = RectF()
 
     private val selectionRect = RectF()
+    private val innerRimRect = RectF()
     private var hasInitializedRect = false
     private var dragMode = DragMode.NONE
     private var dragStartX = 0f
@@ -53,19 +51,27 @@ class InteractiveCropView @JvmOverloads constructor(
     private val handleHitRadiusPx = 28f * density
     private val minBoxSizePx = 56f * density
 
-    private val dimPaint = Paint().apply {
-        color = Color.argb(165, 6, 10, 20)
+    private val selectionTintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(18, 56, 189, 248)
         style = Paint.Style.FILL
     }
 
-    private val clearPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+    private val outerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(68, 56, 189, 248)
+        style = Paint.Style.STROKE
+        strokeWidth = 6f * density
     }
 
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#38BDF8")
         style = Paint.Style.STROKE
-        strokeWidth = 2.5f * density
+        strokeWidth = 2.2f * density
+    }
+
+    private val innerRimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(95, 255, 255, 255)
+        style = Paint.Style.STROKE
+        strokeWidth = 1f * density
     }
 
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -81,13 +87,9 @@ class InteractiveCropView @JvmOverloads constructor(
     }
 
     private val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(90, 255, 255, 255)
+        color = Color.argb(80, 255, 255, 255)
         style = Paint.Style.STROKE
         strokeWidth = 1f * density
-    }
-
-    init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
     }
 
     fun setCapturedBitmap(bitmap: Bitmap) {
@@ -135,11 +137,10 @@ class InteractiveCropView @JvmOverloads constructor(
             canvas.drawBitmap(bmp, null, bitmapDestRect, null)
         }
 
-        val layerId = canvas.saveLayer(0f, 0f, width.toFloat(), height.toFloat(), null)
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
         val cornerRadius = 12f * density
-        canvas.drawRoundRect(selectionRect, cornerRadius, cornerRadius, clearPaint)
-        canvas.restoreToCount(layerId)
+
+        // Subtle translucent glass tint inside selection while keeping whole screen evenly transparent
+        canvas.drawRoundRect(selectionRect, cornerRadius, cornerRadius, selectionTintPaint)
 
         // Subtle rule-of-thirds guide lines inside selection
         val thirdW = selectionRect.width() / 3f
@@ -161,7 +162,20 @@ class InteractiveCropView @JvmOverloads constructor(
             )
         }
 
+        // Liquid Glass border: soft cyan halo, crisp border, and inner specular white edge
+        canvas.drawRoundRect(selectionRect, cornerRadius, cornerRadius, outerGlowPaint)
         canvas.drawRoundRect(selectionRect, cornerRadius, cornerRadius, borderPaint)
+
+        val inset = 1.5f * density
+        if (selectionRect.width() > inset * 4 && selectionRect.height() > inset * 4) {
+            innerRimRect.set(
+                selectionRect.left + inset,
+                selectionRect.top + inset,
+                selectionRect.right - inset,
+                selectionRect.bottom - inset
+            )
+            canvas.drawRoundRect(innerRimRect, (cornerRadius - inset).coerceAtLeast(4f), (cornerRadius - inset).coerceAtLeast(4f), innerRimPaint)
+        }
 
         // Corner L-brackets and grab dots
         val arm = 16f * density
